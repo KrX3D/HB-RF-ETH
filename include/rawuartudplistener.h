@@ -26,24 +26,23 @@
 #include <atomic>
 #define _Atomic(X) std::atomic<X>
 #include "radiomoduleconnector.h"
+#include "rawuartprotocol.h"
 
-class RawUartUdpListener : FrameHandler
+class RawUartUdpListener : FrameHandler, RawUartActions
 {
 private:
     RadioModuleConnector *_radioModuleConnector;
-    std::atomic<uint> _remoteAddress;
-    std::atomic<ushort> _remotePort;
-    std::atomic<bool> _connectionStarted;
-    std::atomic<int> _counter;
-    std::atomic<int> _endpointConnectionIdentifier;
-    uint64_t _lastReceivedKeepAlive;
-    std::atomic<bool> _ccuRestartRequired;
-    int64_t _lastRejectLog = 0;
+    RawUartConnection _connection;
     udp_pcb *_pcb;
     QueueHandle_t _udp_queue;
     TaskHandle_t _tHandle = NULL;
 
     void handlePacket(pbuf *pb, ip4_addr_t addr, uint16_t port);
+
+    // RawUartActions
+    void setLED(bool red, bool green, bool blue);
+    void resetModule();
+    void sendToRadioModule(unsigned char *buffer, uint16_t len);
     void sendMessage(unsigned char command, unsigned char *buffer, size_t len);
 
 public:
