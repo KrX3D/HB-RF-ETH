@@ -69,6 +69,7 @@ static const char *NVS_NAMESPACE = "HB-RF-ETH";
 #define SET_BOOL(handle, name, var) ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_i8(handle, name, var ? 1 : 0));
 
 #define DEFAULT_UPDATE_REPO "alexreinert/HB-RF-ETH"
+#define DEFAULT_ADMIN_PASSWORD "admin"
 
 void Settings::load()
 {
@@ -87,7 +88,7 @@ void Settings::load()
   size_t adminPasswordLength = sizeof(_adminPassword);
   if (nvs_get_str(handle, "adminPassword", _adminPassword, &adminPasswordLength) != ESP_OK)
   {
-    strncpy(_adminPassword, "admin", sizeof(_adminPassword) - 1);
+    strncpy(_adminPassword, DEFAULT_ADMIN_PASSWORD, sizeof(_adminPassword) - 1);
   }
 
   size_t hostnameLength = sizeof(_hostname);
@@ -207,6 +208,11 @@ char *Settings::getAdminPassword()
 void Settings::setAdminPassword(char *adminPassword)
 {
   strncpy(_adminPassword, adminPassword, sizeof(_adminPassword) - 1);
+}
+
+bool Settings::isDefaultAdminPassword()
+{
+  return strcmp(_adminPassword, DEFAULT_ADMIN_PASSWORD) == 0;
 }
 
 char *Settings::getHostname()

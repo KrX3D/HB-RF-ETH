@@ -21,12 +21,17 @@
         fade
         @dismissed="showError=null"
       >{{ $t('loginError') }}</b-alert>
+      <b-alert
+        variant="warning"
+        :show="waitSeconds"
+        @dismiss-count-down="waitSeconds=$event"
+      >{{ $t('loginWait', { seconds: waitSeconds }) }}</b-alert>
       <b-form-group label-cols-sm="9">
         <b-button
           type="submit"
           variant="primary"
           block
-          :disabled="password==null||password==''"
+          :disabled="password==null||password==''||waitSeconds>0"
         >{{ $t('login') }}</b-button>
       </b-form-group>
     </b-form>
@@ -69,7 +74,8 @@ export default {
   data() {
     return {
       password: "",
-      showError: null
+      showError: null,
+      waitSeconds: 0
     };
   },
   validations: {
@@ -83,15 +89,16 @@ export default {
       return $dirty && $error ? false : null;
     },
     loginClick() {
-      if (this.password == null || this.password == "") return;
+      if (this.password == null || this.password == "" || this.waitSeconds > 0) return;
       var self = this;
       this.showError = null;
       this.$store.dispatch("login/tryLogin", this.password).then(
         () => {
           self.$router.push(self.$route.query.redirect || "/");
         },
-        () => {
+        waitSeconds => {
           self.showError = 10;
+          self.waitSeconds = waitSeconds;
         }
       );
     }
@@ -104,13 +111,15 @@ export default {
         title: "Bitte anmelden",
         password: "Passwort",
         login: "Anmelden",
-        loginError: "Anmelden war nicht erfolgreich."
+        loginError: "Anmelden war nicht erfolgreich.",
+        loginWait: "Zu viele Fehlversuche. Nächster Versuch in {seconds} Sekunden möglich."
       },
       en: {
         title: "Please log in",
         password: "Password",
         login: "Login",
-        loginError: "Login was not successful."
+        loginError: "Login was not successful.",
+        loginWait: "Too many failed attempts. You can try again in {seconds} seconds."
       }
     }
   }
