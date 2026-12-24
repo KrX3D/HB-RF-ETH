@@ -77,6 +77,7 @@ public:
 
   char *getAdminPassword();
   void setAdminPassword(char* password);
+  bool isDefaultAdminPassword();
 
   char *getHostname();
   bool getUseDHCP();
