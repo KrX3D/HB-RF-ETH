@@ -226,15 +226,15 @@ void RawUartUdpListener::sendMessage(unsigned char command, unsigned char *buffe
     uint16_t port = atomic_load(&_remotePort);
     uint32_t address = atomic_load(&_remoteAddress);
 
+    if (!port)
+        return;
+
     pbuf *pb = pbuf_alloc(PBUF_TRANSPORT, len + 4, PBUF_RAM);
     unsigned char *sendBuffer = (unsigned char *)pb->payload;
 
     ip_addr_t addr;
     addr.type = IPADDR_TYPE_V4;
     addr.u_addr.ip4.addr = address;
-
-    if (!port)
-        return;
 
     sendBuffer[0] = command;
     sendBuffer[1] = (unsigned char)atomic_fetch_add(&_counter, 1);
@@ -306,6 +306,7 @@ void RawUartUdpListener::_udpQueueHandler()
 
             if (now > _lastReceivedKeepAlive + 5000000)
             { // 5 sec
+                // Keep _connectionStarted: the CCU resumes without sending a new startconn
                 atomic_store(&_remotePort, (ushort)0);
                 atomic_store(&_remoteAddress, 0u);
                 _radioModuleConnector->setLED(true, false, false);
