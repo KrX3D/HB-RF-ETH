@@ -64,6 +64,8 @@ Der Status kann ohne Anmeldung per `GET http://<hb-rf-eth>/api/v1/status` als JS
     "uptime": 86400,
     "cpuUsage": 1.95,
     "memoryUsage": 41.71,
+    "minFreeHeap": 98304,
+    "largestFreeBlock": 65536,
     "ipAddress": "192.168.20.10",
     "resetReason": "power_on"
   },
@@ -79,7 +81,10 @@ Der Status kann ohne Anmeldung per `GET http://<hb-rf-eth>/api/v1/status` als JS
     "bidCosRadioMAC": "0x59D9A9",
     "hmIPRadioMAC": "0xBE8379",
     "sgtin": "3014F711A061A7D70992AC89",
-    "firmwareVersion": "1.4.1"
+    "firmwareVersion": "1.4.1",
+    "framesReceived": 51234,
+    "crcErrors": 0,
+    "lastFrameAge": 3
   },
   "update": {
     "state": "up_to_date",
@@ -101,6 +106,9 @@ Der Status kann ohne Anmeldung per `GET http://<hb-rf-eth>/api/v1/status` als JS
 ```
 
 * `uptime` in Sekunden, `cpuUsage` und `memoryUsage` in Prozent
+* `device.minFreeHeap`: kleinster freier Heap seit dem Start in Bytes. Sinkt der Wert über Tage immer weiter, deutet das auf ein Speicherleck hin. `device.largestFreeBlock`: größter zusammenhängender freier Block in Bytes
+* `radioModule.framesReceived` und `radioModule.crcErrors`: seit dem Start vom Funkmodul empfangene Frames mit gültiger bzw. ungültiger Prüfsumme. Gezählt wird die serielle Verbindung zwischen Funkmodul und Platine (auch Antworten auf Befehle der CCU), nicht der Funkempfang selbst
+* `radioModule.lastFrameAge`: Sekunden seit dem letzten gültigen Frame, `null` wenn seit dem Start keiner empfangen wurde. Wie lange Pausen normal sind, hängt von der Anlage ab
 * `ccu.connected` ist `true`, solange eine CCU (debmatic / piVCCU3) per raw-uart verbunden ist, `ccu.address` ist dann ihre IP Adresse
 * `ccu.restartRequired` ist `true`, wenn die CCU eine Verbindung fortsetzen will, die die Platine nicht mehr kennt (z.B. nach einem Stromausfall der Platine). Dann muss die CCU Software neu gestartet werden.
 * `device.resetReason`: `power_on`, `brownout`, `task_watchdog`, `watchdog`, `panic`, `webui`, `mqtt`, `update`, `rollback`, `network_watchdog`, `software` oder `other`
@@ -128,7 +136,7 @@ Jeder, der auf diese Topics schreiben darf, kann die Platine neu starten oder ei
 
 Der Präfix ist standardmäßig `hb-rf-eth/<Seriennummer>`. Der Status wird im eingestellten Intervall (Standard 60 Sekunden) und zusätzlich sofort bei einer Verbindung oder Trennung der CCU gesendet.
 
-Ist die Home Assistant Discovery aktiv, werden unter `homeassistant/...` Konfigurationen gesendet, sodass Home Assistant das HB-RF-ETH automatisch als Gerät mit Sensoren (u.a. CCU verbunden, Funkmodultyp, Seriennummer, Funkadressen, SGTIN, CPU/Speicher, Uptime) anlegt. Mit aktiven MQTT Befehlen kommen ein Neustart Knopf, ein Knopf "Nach Firmware Update suchen", die LED Helligkeit, der Netzwerk-Watchdog und eine Firmware Update Entität hinzu, außerdem die Sensoren "CCU restart required" und "Last restart reason".
+Ist die Home Assistant Discovery aktiv, werden unter `homeassistant/...` Konfigurationen gesendet, sodass Home Assistant das HB-RF-ETH automatisch als Gerät mit Sensoren (u.a. CCU verbunden, Funkmodultyp, Seriennummer, Funkadressen, SGTIN, CPU/Speicher, freier Heap, Frame- und CRC-Fehler-Zähler des Funkmoduls, Zeit seit dem letzten Frame, Uptime) anlegt. Mit aktiven MQTT Befehlen kommen ein Neustart Knopf, ein Knopf "Nach Firmware Update suchen", die LED Helligkeit, der Netzwerk-Watchdog und eine Firmware Update Entität hinzu, außerdem die Sensoren "CCU restart required" und "Last restart reason".
 
 ### Neustart und CCU Reconnect
 Die Platine kann über die WebUI (Knopf "Neustart" oben rechts), die API (`POST /api/restart`, mit Login) oder MQTT neu gestartet werden. Die LED Helligkeit wird sofort übernommen; Netzwerk-, Zeit- und MQTT Einstellungen brauchen einen Neustart, die WebUI weist darauf hin.

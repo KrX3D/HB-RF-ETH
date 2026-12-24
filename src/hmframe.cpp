@@ -20,29 +20,62 @@
 #include "hmframe.h"
 #include <string.h>
 
-uint16_t HMFrame::crc(unsigned char *buffer, uint16_t len)
-{
-    uint16_t crc = 0xd77f;
-    int i;
+#define CRC_INIT 0xd77f
 
-    while (len--)
+static uint16_t crcUpdate(uint16_t crc, unsigned char chr)
+{
+    crc ^= chr << 8;
+    for (int i = 0; i < 8; i++)
     {
-        crc ^= *buffer++ << 8;
-        for (i = 0; i < 8; i++)
+        if (crc & 0x8000)
         {
-            if (crc & 0x8000)
-            {
-                crc <<= 1;
-                crc ^= 0x8005;
-            }
-            else
-            {
-                crc <<= 1;
-            }
+            crc <<= 1;
+            crc ^= 0x8005;
+        }
+        else
+        {
+            crc <<= 1;
         }
     }
 
     return crc;
+}
+
+uint16_t HMFrame::crc(unsigned char *buffer, uint16_t len)
+{
+    uint16_t crc = CRC_INIT;
+
+    while (len--)
+    {
+        crc = crcUpdate(crc, *buffer++);
+    }
+
+    return crc;
+}
+
+bool HMFrame::hasValidCrc(const unsigned char *buffer, uint16_t len, bool escaped)
+{
+    uint16_t crc = CRC_INIT;
+    uint16_t decodedLen = 0;
+    bool isEscaped = false;
+
+    for (uint16_t i = 0; i < len; i++)
+    {
+        unsigned char chr = buffer[i];
+
+        if (escaped && chr == 0xfc)
+        {
+            isEscaped = true;
+            continue;
+        }
+
+        crc = crcUpdate(crc, isEscaped ? chr | 0x80 : chr);
+        isEscaped = false;
+        decodedLen++;
+    }
+
+    // The CRC over the data and its own (big endian) CRC is always 0
+    return decodedLen >= 8 && crc == 0;
 }
 
 bool HMFrame::TryParse(unsigned char *buffer, uint16_t len, HMFrame *frame)

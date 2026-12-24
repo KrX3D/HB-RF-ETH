@@ -149,6 +149,16 @@ double SysInfo::getMemoryUsage()
     return 100.0 - (info.total_free_bytes * 100.0 / (info.total_free_bytes + info.total_allocated_bytes));
 }
 
+uint32_t SysInfo::getMinFreeHeap()
+{
+    return heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+}
+
+uint32_t SysInfo::getLargestFreeBlock()
+{
+    return heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+}
+
 const char *SysInfo::getSerialNumber()
 {
     return _serial;
