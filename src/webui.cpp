@@ -26,6 +26,7 @@
 #include "cJSON.h"
 #include "esp_ota_ops.h"
 #include "systemcontrol.h"
+#include "uploadhelpers.h"
 #include "mbedtls/md.h"
 #include "mbedtls/base64.h"
 
@@ -576,16 +577,57 @@ httpd_uri_t post_update_install_handler = {
     .handler = post_update_install_handler_func,
     .user_ctx = NULL};
 
-#define OTA_CHECK(a, str, ...)                                                    \
-    do                                                                            \
-    {                                                                             \
-        if (!(a))                                                                 \
-        {                                                                         \
-            ESP_LOGE(TAG, "%s(%d): " str, __FUNCTION__, __LINE__, ##__VA_ARGS__); \
-            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, str);       \
-            goto err;                                                             \
-        }                                                                         \
-    } while (0)
+// The receive timeout of the HTTP server is 5 seconds, so an upload is given up after 30 seconds without data
+#define OTA_MAX_RECV_TIMEOUTS 6
+
+typedef struct
+{
+    httpd_req_t *req;
+    const esp_partition_t *partition;
+    esp_ota_handle_t handle;
+    bool started;
+    const char *error;
+} ota_upload_t;
+
+static int ota_upload_recv(void *ctx, char *buf, int len)
+{
+    int received = httpd_req_recv(((ota_upload_t *)ctx)->req, buf, len);
+    return received == HTTPD_SOCK_ERR_TIMEOUT ? UPLOAD_RECV_TIMEOUT : received;
+}
+
+static bool ota_upload_write(void *ctx, const char *data, int len)
+{
+    ota_upload_t *upload = (ota_upload_t *)ctx;
+
+    if (!upload->started)
+    {
+        ESP_LOGW(TAG, "Begin OTA Update to partition %s, File Size: %d", upload->partition->label, upload->req->content_len);
+        _statusLED->setState(LED_STATE_BLINK_FAST);
+
+        if (esp_ota_begin(upload->partition, OTA_SIZE_UNKNOWN, &upload->handle) != ESP_OK)
+        {
+            upload->error = "Could not start OTA";
+            return false;
+        }
+        upload->started = true;
+    }
+
+    if (esp_ota_write(upload->handle, data, len) != ESP_OK)
+    {
+        upload->error = "Error writing OTA";
+        return false;
+    }
+    return true;
+}
+
+static esp_err_t ota_upload_failed(httpd_req_t *req, httpd_err_code_t code, const char *error)
+{
+    ESP_LOGE(TAG, "Firmware upload failed: %s", error);
+    _statusLED->setState(LED_STATE_OFF);
+    httpd_resp_send_err(req, code, error);
+    // closes the connection, the rest of the upload is not read
+    return ESP_FAIL;
+}
 
 esp_err_t post_ota_update_handler_func(httpd_req_t *req)
 {
@@ -596,58 +638,49 @@ esp_err_t post_ota_update_handler_func(httpd_req_t *req)
         return ESP_OK;
     }
 
-    esp_ota_handle_t ota_handle;
-
     char ota_buff[1024];
-    int content_length = req->content_len;
-    int content_received = 0;
-    int recv_len;
-    bool is_req_body_started = false;
-    const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+    ota_upload_t upload = {};
+    upload.req = req;
+    upload.partition = esp_ota_get_next_update_partition(NULL);
 
-    do
+    if (upload.partition == NULL)
+        return ota_upload_failed(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not start OTA");
+
+    // The body is a bit larger than the image, an image that is only slightly too large fails while writing
+    if (req->content_len > upload.partition->size + sizeof(ota_buff))
+        return ota_upload_failed(req, HTTPD_400_BAD_REQUEST, "Firmware does not fit into the update partition");
+
+    upload_result_t result = receiveUpload(ota_upload_recv, ota_upload_write, &upload, req->content_len,
+                                           ota_buff, sizeof(ota_buff), OTA_MAX_RECV_TIMEOUTS);
+    if (result != UPLOAD_OK)
     {
-        if ((recv_len = httpd_req_recv(req, ota_buff, MIN(content_length, sizeof(ota_buff)))) < 0)
+        if (upload.started)
+            esp_ota_abort(upload.handle);
+
+        switch (result)
         {
-            if (recv_len != HTTPD_SOCK_ERR_TIMEOUT)
-            {
-                ESP_LOGE(TAG, "OTA socket Error %d", recv_len);
-                return ESP_FAIL;
-            }
+        case UPLOAD_BAD_REQUEST:
+            return ota_upload_failed(req, HTTPD_400_BAD_REQUEST, "Not a valid firmware upload");
+        case UPLOAD_TIMEOUT:
+            return ota_upload_failed(req, HTTPD_408_REQ_TIMEOUT, "Timeout while receiving the firmware");
+        case UPLOAD_WRITE_ERROR:
+            return ota_upload_failed(req, HTTPD_500_INTERNAL_SERVER_ERROR, upload.error);
+        default:
+            return ota_upload_failed(req, HTTPD_400_BAD_REQUEST, "Firmware upload incomplete");
         }
+    }
 
-        if (!is_req_body_started)
-        {
-            is_req_body_started = true;
-
-            char *body_start_p = strstr(ota_buff, "\r\n\r\n") + 4;
-            int body_part_len = recv_len - (body_start_p - ota_buff);
-
-            OTA_CHECK(esp_ota_begin(update_partition, OTA_SIZE_UNKNOWN, &ota_handle) == ESP_OK, "Could not start OTA");
-            ESP_LOGW(TAG, "Begin OTA Update to partition %s, File Size: %d", update_partition->label, content_length);
-            _statusLED->setState(LED_STATE_BLINK_FAST);
-
-            OTA_CHECK(esp_ota_write(ota_handle, body_start_p, body_part_len) == ESP_OK, "Error writing OTA");
-        }
-        else
-        {
-            OTA_CHECK(esp_ota_write(ota_handle, ota_buff, recv_len) == ESP_OK, "Error writing OTA");
-            content_received += recv_len;
-        }
-    } while ((recv_len > 0) && (content_received < content_length));
-
-    OTA_CHECK(esp_ota_end(ota_handle) == ESP_OK, "Error writing OTA");
-    OTA_CHECK(esp_ota_set_boot_partition(update_partition) == ESP_OK, "Error writing OTA");
+    // esp_ota_end releases the handle even if it fails, so there is nothing to abort afterwards
+    if (esp_ota_end(upload.handle) != ESP_OK)
+        return ota_upload_failed(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Firmware image is corrupt");
+    if (esp_ota_set_boot_partition(upload.partition) != ESP_OK)
+        return ota_upload_failed(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not activate the new firmware");
 
     ESP_LOGI(TAG, "OTA finished, please restart to activate new firmware.");
     httpd_resp_sendstr(req, "Firmware update completed, please restart to activate new firmware.");
 
     _statusLED->setState(LED_STATE_OFF);
     return ESP_OK;
-
-err:
-    _statusLED->setState(LED_STATE_OFF);
-    return ESP_FAIL;
 }
 
 httpd_uri_t post_ota_update_handler = {
