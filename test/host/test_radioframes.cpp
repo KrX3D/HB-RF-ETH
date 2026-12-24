@@ -99,6 +99,20 @@ static void testEncode()
     frame.data = NULL;
     assert(frame.encode(buffer, 7, false) == 0);
     assert(frame.encode(buffer, 8, false) == 8);
+
+    // the added escape bytes count as well, here for the counter and two data bytes
+    data = {0xfc, 0x11, 0xfd};
+    frame.counter = 0xfd;
+    frame.data = data.data();
+    frame.data_len = data.size();
+    bytes expected = encode(0, 0xfd, 0, data, true);
+    assert(expected.size() == 14);
+    for (size_t len = 0; len <= expected.size(); len++)
+    {
+        bytes exact(len); // own allocation, so that the sanitizer sees a write behind it
+        assert(frame.encode(exact.data(), len, true) == (len < expected.size() ? 0 : len));
+        assert(len < expected.size() || exact == expected);
+    }
 }
 
 // encode --> parse --> TryParse for all byte values and for lengths that need escaping
@@ -153,6 +167,11 @@ static void testStream()
         huge[1] = 0x7f;
         frames = parse(concat({huge, CO_CPU_APP}), decode);
         assert(frames.size() == 2 && frames[0].size() == 2048 && frames[1] == CO_CPU_APP);
+
+        // neither do escape bytes after it, while the buffer is still full
+        huge.resize(2048);
+        frames = parse(concat({huge, bytes(5000, 0xfc), CO_CPU_APP}), decode);
+        assert(frames.size() == 2 && frames[0] == huge && frames[1] == CO_CPU_APP);
     }
 }
 

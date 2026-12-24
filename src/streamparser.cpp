@@ -35,6 +35,9 @@ void StreamParser::append(unsigned char chr)
         break;
 
     case 0xfc:
+        if (_state == NO_DATA)
+            return; // Not part of a frame, and _buffer may still be full from an oversized one
+
         _isEscaped = true;
         if (_decodeEscaped)
             return;
