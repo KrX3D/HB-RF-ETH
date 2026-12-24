@@ -284,7 +284,7 @@
         dismissible
         fade
         @dismissed="showError=null"
-      >{{ $t("saveError") }}</b-alert>
+      >{{ $t("saveError") }}<span v-if="invalidField"> {{ $t("invalidValue", { field: invalidField }) }}</span></b-alert>
 
       <b-form-group label-cols-sm="9">
         <b-button
@@ -316,6 +316,9 @@ import {
   between,
   helpers
 } from "vuelidate/lib/validators";
+
+// settings whose label has a different name than the field
+const fieldLabels = { adminPassword: "changePassword", localIP: "ipAddress" }
 
 const hostname = helpers.regex('hostname', /^[a-zA-Z0-9_-]{1,63}$/)
 const githubRepo = helpers.regex('githubRepo', /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
@@ -395,7 +398,8 @@ export default {
       updateAuto: false,
 
       showSuccess: null,
-      showError: null
+      showError: null,
+      invalidField: null
     };
   },
   created() {
@@ -625,7 +629,10 @@ export default {
             self.mqttPassword = "";
             self.$v.mqttPassword.$reset();
           },
-          () => {
+          error => {
+            // the firmware names the first field it rejected
+            const field = error && error.response && error.response.data && error.response.data.field;
+            self.invalidField = field ? self.$t(fieldLabels[field] || field) : null;
             self.showError = true;
           }
         );
@@ -689,6 +696,7 @@ export default {
         restartNow: "Jetzt neu starten",
         restartConfirm:
           "HB-RF-ETH jetzt neu starten? Die Verbindung zur CCU wird dabei getrennt, die CCU Software muss danach neu gestartet werden.",
+        invalidValue: "Ungültiger Wert: {field}",
         saveError:
           "Beim Speichern der Einstellungen ist ein Fehler aufgetreten."
       },
@@ -746,6 +754,7 @@ export default {
         restartNow: "Restart now",
         restartConfirm:
           "Restart the HB-RF-ETH now? This drops the connection to the CCU, the CCU software has to be restarted afterwards.",
+        invalidValue: "Invalid value: {field}",
         saveError: "An error occured while saving the settings."
       }
     }

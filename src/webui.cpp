@@ -26,6 +26,7 @@
 #include "cJSON.h"
 #include "esp_ota_ops.h"
 #include "systemcontrol.h"
+#include "settingshelpers.h"
 #include "mbedtls/md.h"
 #include "mbedtls/base64.h"
 
@@ -337,41 +338,65 @@ httpd_uri_t get_settings_json_handler = {
     .handler = get_settings_json_handler_func,
     .user_ctx = NULL};
 
-ip4_addr_t cJSON_GetIPAddrValue(const cJSON *item)
-{
-    ip4_addr_t res{.addr = IPADDR_ANY};
-
-    if (cJSON_IsString(item))
-    {
-        ip4addr_aton(item->valuestring, &res);
-    }
-
-    return res;
-}
-
-bool cJSON_GetBoolValue(const cJSON *item)
-{
-    if (cJSON_IsBool(item))
-    {
-        return item->type == cJSON_True;
-    }
-
-    return false;
-}
-
 bool cJSON_GetBoolValue(const cJSON *item, bool defaultValue)
 {
     return cJSON_IsBool(item) ? (item->type == cJSON_True) : defaultValue;
 }
 
-int cJSON_GetIntValue(const cJSON *item, int defaultValue)
+static ip4_addr_t toIP4Addr(uint32_t address)
 {
-    return cJSON_IsNumber(item) ? item->valueint : defaultValue;
+    ip4_addr_t res{.addr = lwip_htonl(address)};
+    return res;
 }
 
-const char *cJSON_GetStringValue(const cJSON *item, const char *defaultValue)
+static void currentSettings(settings_values_t *values)
 {
-    return cJSON_IsString(item) ? item->valuestring : defaultValue;
+    values->adminPassword = NULL;
+    values->hostname = _settings->getHostname();
+    values->useDHCP = _settings->getUseDHCP();
+    values->localIP = lwip_ntohl(_settings->getLocalIP().addr);
+    values->netmask = lwip_ntohl(_settings->getNetmask().addr);
+    values->gateway = lwip_ntohl(_settings->getGateway().addr);
+    values->dns1 = lwip_ntohl(_settings->getDns1().addr);
+    values->dns2 = lwip_ntohl(_settings->getDns2().addr);
+    values->timesource = _settings->getTimesource();
+    values->dcfOffset = _settings->getDcfOffset();
+    values->gpsBaudrate = _settings->getGpsBaudrate();
+    values->ntpServer = _settings->getNtpServer();
+    values->ledBrightness = _settings->getLEDBrightness();
+    values->mqttEnabled = _settings->getMqttEnabled();
+    values->mqttServer = _settings->getMqttServer();
+    values->mqttPort = _settings->getMqttPort();
+    values->mqttUser = _settings->getMqttUser();
+    values->mqttPassword = NULL;
+    values->mqttTopicPrefix = _settings->getMqttTopicPrefix();
+    values->mqttInterval = _settings->getMqttInterval();
+    values->mqttHaDiscovery = _settings->getMqttHaDiscovery();
+    values->mqttCommands = _settings->getMqttCommands();
+    values->networkWatchdog = _settings->getNetworkWatchdogEnabled();
+    values->networkWatchdogTimeout = _settings->getNetworkWatchdogTimeout();
+    values->updateRepo = _settings->getUpdateRepo();
+    values->updateInterval = _settings->getUpdateInterval();
+    values->updateAuto = _settings->getUpdateAuto();
+}
+
+static void applySettings(const settings_values_t *values)
+{
+    if (values->adminPassword != NULL)
+        _settings->setAdminPassword(values->adminPassword);
+
+    _settings->setNetworkSettings(values->hostname, values->useDHCP, toIP4Addr(values->localIP), toIP4Addr(values->netmask),
+                                  toIP4Addr(values->gateway), toIP4Addr(values->dns1), toIP4Addr(values->dns2));
+    _settings->setTimesource((timesource_t)values->timesource);
+    _settings->setDcfOffset(values->dcfOffset);
+    _settings->setGpsBaudrate(values->gpsBaudrate);
+    _settings->setNtpServer(values->ntpServer);
+    _settings->setLEDBrightness(values->ledBrightness);
+    _settings->setMqttSettings(values->mqttEnabled, values->mqttServer, values->mqttPort, values->mqttUser, values->mqttPassword,
+                               values->mqttTopicPrefix, values->mqttInterval, values->mqttHaDiscovery);
+    _settings->setMqttCommands(values->mqttCommands);
+    _settings->setNetworkWatchdog(values->networkWatchdog, values->networkWatchdogTimeout);
+    _settings->setUpdateSettings(values->updateRepo, values->updateInterval, values->updateAuto);
 }
 
 esp_err_t post_settings_json_handler_func(httpd_req_t *req)
@@ -390,27 +415,25 @@ esp_err_t post_settings_json_handler_func(httpd_req_t *req)
     cJSON *root = (len > 0) ? cJSON_Parse(buffer) : NULL;
     free(buffer);
 
-    if (root != NULL)
+    if (cJSON_IsObject(root))
     {
-        char *adminPassword = cJSON_GetStringValue(cJSON_GetObjectItem(root, "adminPassword"));
+        // missing fields keep the current values, nothing is stored if a field is invalid
+        settings_values_t values;
+        settings_error_t error;
+        currentSettings(&values);
+        if (!readSettingsJson(root, &values, &error))
+        {
+            cJSON_Delete(root);
+            ESP_LOGW(TAG, "Settings rejected: %s %s", error.field, error.message);
 
-        char *hostname = cJSON_GetStringValue(cJSON_GetObjectItem(root, "hostname"));
-        bool useDHCP = cJSON_GetBoolValue(cJSON_GetObjectItem(root, "useDHCP"));
-        ip4_addr_t localIP = cJSON_GetIPAddrValue(cJSON_GetObjectItem(root, "localIP"));
-        ip4_addr_t netmask = cJSON_GetIPAddrValue(cJSON_GetObjectItem(root, "netmask"));
-        ip4_addr_t gateway = cJSON_GetIPAddrValue(cJSON_GetObjectItem(root, "gateway"));
-        ip4_addr_t dns1 = cJSON_GetIPAddrValue(cJSON_GetObjectItem(root, "dns1"));
-        ip4_addr_t dns2 = cJSON_GetIPAddrValue(cJSON_GetObjectItem(root, "dns2"));
-
-        timesource_t timesource = (timesource_t)cJSON_GetIntValue(cJSON_GetObjectItem(root, "timesource"), (int)_settings->getTimesource());
-
-        int dcfOffset = cJSON_GetIntValue(cJSON_GetObjectItem(root, "dcfOffset"), _settings->getDcfOffset());
-
-        int gpsBaudrate = cJSON_GetIntValue(cJSON_GetObjectItem(root, "gpsBaudrate"), _settings->getGpsBaudrate());
-
-        char *ntpServer = cJSON_GetStringValue(cJSON_GetObjectItem(root, "ntpServer"));
-
-        int ledBrightness = cJSON_GetIntValue(cJSON_GetObjectItem(root, "ledBrightness"), _settings->getLEDBrightness());
+            char response[192];
+            snprintf(response, sizeof(response), "{\"error\":\"invalid_settings\",\"field\":\"%s\",\"message\":\"%s\"}",
+                     error.field, error.message);
+            httpd_resp_set_status(req, "400 Bad Request");
+            httpd_resp_set_type(req, "application/json");
+            httpd_resp_sendstr(req, response);
+            return ESP_OK;
+        }
 
         char before[512], after[512];
         restartRelevantSettings(before, sizeof(before));
@@ -418,39 +441,7 @@ esp_err_t post_settings_json_handler_func(httpd_req_t *req)
         strncpy(oldRepo, _settings->getUpdateRepo(), sizeof(oldRepo) - 1);
         oldRepo[sizeof(oldRepo) - 1] = 0;
 
-        if (adminPassword && strlen(adminPassword) > 0)
-            _settings->setAdminPassword(adminPassword);
-
-        _settings->setNetworkSettings(hostname, useDHCP, localIP, netmask, gateway, dns1, dns2);
-        _settings->setTimesource(timesource);
-        _settings->setDcfOffset(dcfOffset);
-        _settings->setGpsBaudrate(gpsBaudrate);
-        _settings->setNtpServer(ntpServer);
-        _settings->setLEDBrightness(ledBrightness);
-
-        // MQTT settings are optional, missing values keep the current configuration
-        cJSON *mqttPassword = cJSON_GetObjectItem(root, "mqttPassword");
-        _settings->setMqttSettings(
-            cJSON_GetBoolValue(cJSON_GetObjectItem(root, "mqttEnabled"), _settings->getMqttEnabled()),
-            cJSON_GetStringValue(cJSON_GetObjectItem(root, "mqttServer"), _settings->getMqttServer()),
-            cJSON_GetIntValue(cJSON_GetObjectItem(root, "mqttPort"), _settings->getMqttPort()),
-            cJSON_GetStringValue(cJSON_GetObjectItem(root, "mqttUser"), _settings->getMqttUser()),
-            // an empty or missing password keeps the stored one, null clears it
-            cJSON_IsNull(mqttPassword) ? "" : ((cJSON_IsString(mqttPassword) && strlen(mqttPassword->valuestring) > 0) ? mqttPassword->valuestring : NULL),
-            cJSON_GetStringValue(cJSON_GetObjectItem(root, "mqttTopicPrefix"), _settings->getMqttTopicPrefix()),
-            cJSON_GetIntValue(cJSON_GetObjectItem(root, "mqttInterval"), _settings->getMqttInterval()),
-            cJSON_GetBoolValue(cJSON_GetObjectItem(root, "mqttHaDiscovery"), _settings->getMqttHaDiscovery()));
-        _settings->setMqttCommands(cJSON_GetBoolValue(cJSON_GetObjectItem(root, "mqttCommands"), _settings->getMqttCommands()));
-
-        _settings->setNetworkWatchdog(
-            cJSON_GetBoolValue(cJSON_GetObjectItem(root, "networkWatchdog"), _settings->getNetworkWatchdogEnabled()),
-            cJSON_GetIntValue(cJSON_GetObjectItem(root, "networkWatchdogTimeout"), _settings->getNetworkWatchdogTimeout()));
-
-        _settings->setUpdateSettings(
-            cJSON_GetStringValue(cJSON_GetObjectItem(root, "updateRepo"), _settings->getUpdateRepo()),
-            cJSON_GetIntValue(cJSON_GetObjectItem(root, "updateInterval"), _settings->getUpdateInterval()),
-            cJSON_GetBoolValue(cJSON_GetObjectItem(root, "updateAuto"), _settings->getUpdateAuto()));
-
+        applySettings(&values);
         _settings->save();
 
         // applied immediately
@@ -479,7 +470,12 @@ esp_err_t post_settings_json_handler_func(httpd_req_t *req)
         return ESP_OK;
     }
 
-    return ESP_FAIL;
+    cJSON_Delete(root);
+    httpd_resp_set_status(req, "400 Bad Request");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, "{\"error\":\"invalid_json\"}");
+    // close the connection if the body was not read completely
+    return (len < 0) ? ESP_FAIL : ESP_OK;
 }
 
 httpd_uri_t post_settings_json_handler = {

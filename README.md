@@ -46,6 +46,8 @@ Mit Login (Header `Authorization: Token <token>` aus `/login.json`):
 | Methode | Pfad | Wirkung |
 | --- | --- | --- |
 | `POST` | `/api/restart` | Neustart |
+| `GET` | `/settings.json` | Einstellungen lesen |
+| `POST` | `/settings.json` | Einstellungen ändern, fehlende Felder bleiben unverändert (z.B. `{"ledBrightness": 50}`). Bei einem ungültigen Wert wird nichts gespeichert, die Antwort ist `400` mit `field` und `message` |
 | `GET` | `/api/update` | Status des Online-Updates |
 | `POST` | `/api/update/check` | Jetzt nach Updates suchen |
 | `POST` | `/api/update/install` | Neuere Firmware installieren (`{"force": true}` erlaubt auch gleiche/ältere Versionen) |
