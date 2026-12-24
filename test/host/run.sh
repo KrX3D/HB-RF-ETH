@@ -6,3 +6,6 @@ IDF="${IDF_PATH:-$HOME/.platformio/packages/framework-espidf}"
 CJSON="$IDF/components/json/cJSON"
 c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" test_updatehelpers.cpp "$CJSON/cJSON.c" -o /tmp/test_updatehelpers
 /tmp/test_updatehelpers release_upstream.json
+
+c++ -std=gnu++17 -Wall -g -fsanitize=address,undefined -fno-sanitize-recover=all -I../../include test_uploadhelpers.cpp -o /tmp/test_uploadhelpers
+/tmp/test_uploadhelpers
