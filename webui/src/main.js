@@ -207,7 +207,7 @@ const moduleSettings = {
               }
               resolve();
             },
-            () => { reject(); });
+            error => { reject(error); });
       });
     }
   }

@@ -4,5 +4,8 @@ set -e
 cd "$(dirname "$0")"
 IDF="${IDF_PATH:-$HOME/.platformio/packages/framework-espidf}"
 CJSON="$IDF/components/json/cJSON"
-c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" test_updatehelpers.cpp "$CJSON/cJSON.c" -o /tmp/test_updatehelpers
+for name in updatehelpers settingshelpers; do
+  c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" "test_$name.cpp" "$CJSON/cJSON.c" -o "/tmp/test_$name"
+done
 /tmp/test_updatehelpers release_upstream.json
+/tmp/test_settingshelpers

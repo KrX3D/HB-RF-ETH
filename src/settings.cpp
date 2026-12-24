@@ -68,6 +68,14 @@ static const char *NVS_NAMESPACE = "HB-RF-ETH";
 #define SET_STR(handle, name, var) ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_str(handle, name, var));
 #define SET_BOOL(handle, name, var) ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_i8(handle, name, var ? 1 : 0));
 
+static void copySetting(char *dest, const char *src, size_t size)
+{
+  if (dest == src)
+    return;
+  strncpy(dest, src ? src : "", size - 1);
+  dest[size - 1] = 0;
+}
+
 #define DEFAULT_UPDATE_REPO "alexreinert/HB-RF-ETH"
 
 void Settings::load()
@@ -204,9 +212,9 @@ char *Settings::getAdminPassword()
   return _adminPassword;
 }
 
-void Settings::setAdminPassword(char *adminPassword)
+void Settings::setAdminPassword(const char *adminPassword)
 {
-  strncpy(_adminPassword, adminPassword, sizeof(_adminPassword) - 1);
+  copySetting(_adminPassword, adminPassword, sizeof(_adminPassword));
 }
 
 char *Settings::getHostname()
@@ -244,9 +252,9 @@ ip4_addr_t Settings::getDns2()
   return _dns2;
 }
 
-void Settings::setNetworkSettings(char *hostname, bool useDHCP, ip4_addr_t localIP, ip4_addr_t netmask, ip4_addr_t gateway, ip4_addr_t dns1, ip4_addr_t dns2)
+void Settings::setNetworkSettings(const char *hostname, bool useDHCP, ip4_addr_t localIP, ip4_addr_t netmask, ip4_addr_t gateway, ip4_addr_t dns1, ip4_addr_t dns2)
 {
-  strncpy(_hostname, hostname, sizeof(_hostname) - 1);
+  copySetting(_hostname, hostname, sizeof(_hostname));
   _useDHCP = useDHCP;
   _localIP = localIP;
   _netmask = netmask;
@@ -290,9 +298,9 @@ char *Settings::getNtpServer()
   return _ntpServer;
 }
 
-void Settings::setNtpServer(char *ntpServer)
+void Settings::setNtpServer(const char *ntpServer)
 {
-  strncpy(_ntpServer, ntpServer, sizeof(_ntpServer) - 1);
+  copySetting(_ntpServer, ntpServer, sizeof(_ntpServer));
 }
 
 int Settings::getLEDBrightness()
@@ -343,14 +351,6 @@ int Settings::getMqttInterval()
 bool Settings::getMqttHaDiscovery()
 {
   return _mqttHaDiscovery;
-}
-
-static void copySetting(char *dest, const char *src, size_t size)
-{
-  if (dest == src)
-    return;
-  strncpy(dest, src ? src : "", size - 1);
-  dest[size - 1] = 0;
 }
 
 void Settings::setMqttSettings(bool enabled, const char *server, int port, const char *user, const char *password, const char *topicPrefix, int interval, bool haDiscovery)
