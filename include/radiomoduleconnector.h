@@ -44,6 +44,9 @@ private:
     std::atomic<FrameHandler *> _frameHandler = ATOMIC_VAR_INIT(0);
     QueueHandle_t _uart_queue;
     TaskHandle_t _tHandle = NULL;
+    std::atomic<uint32_t> _frameCount = ATOMIC_VAR_INIT(0);
+    std::atomic<uint32_t> _crcErrorCount = ATOMIC_VAR_INIT(0);
+    std::atomic<uint32_t> _lastFrameTime = ATOMIC_VAR_INIT(0); // seconds since boot
 
     void _handleFrame(unsigned char *buffer, uint16_t len);
 
@@ -60,6 +63,13 @@ public:
     void resetModule();
 
     void sendFrame(unsigned char *buffer, uint16_t len);
+
+    // Frames received from the radio module since boot, with a valid / an invalid CRC
+    uint32_t getFrameCount();
+    uint32_t getCrcErrorCount();
+
+    // Seconds since the last frame with a valid CRC, -1 if there was none since boot
+    int32_t getLastFrameAge();
 
     void _serialQueueHandler();
 };

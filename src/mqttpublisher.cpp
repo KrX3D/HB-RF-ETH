@@ -463,6 +463,8 @@ void MqttPublisher::publishDiscovery()
     publishDiscoveryEntity("sensor", "ccu_address", "CCU address", "{{ value_json.ccu.address }}", NULL, NULL, NULL, false, "mdi:ip-network");
     publishDiscoveryEntity("sensor", "cpu_usage", "CPU usage", "{{ value_json.device.cpuUsage }}", "%", NULL, "measurement", true, "mdi:cpu-32-bit");
     publishDiscoveryEntity("sensor", "memory_usage", "Memory usage", "{{ value_json.device.memoryUsage }}", "%", NULL, "measurement", true, "mdi:memory");
+    publishDiscoveryEntity("sensor", "min_free_heap", "Minimum free heap", "{{ value_json.device.minFreeHeap }}", "B", "data_size", "measurement", true, "mdi:memory");
+    publishDiscoveryEntity("sensor", "largest_free_block", "Largest free heap block", "{{ value_json.device.largestFreeBlock }}", "B", "data_size", "measurement", true, "mdi:memory");
     publishDiscoveryEntity("sensor", "uptime", "Uptime", "{{ value_json.device.uptime }}", "s", "duration", NULL, true, NULL);
     publishDiscoveryEntity("sensor", "ip_address", "IP address", "{{ value_json.device.ipAddress }}", NULL, NULL, NULL, true, "mdi:ip");
     publishDiscoveryEntity("sensor", "firmware_version", "Firmware version", "{{ value_json.device.firmwareVersion }}", NULL, NULL, NULL, true, "mdi:chip");
@@ -471,6 +473,10 @@ void MqttPublisher::publishDiscovery()
     publishDiscoveryEntity("sensor", "radio_module_type", "Radio module type", "{{ value_json.radioModule.type }}", NULL, NULL, NULL, true, "mdi:radio-tower");
     publishDiscoveryEntity("sensor", "radio_module_serial", "Radio module serial", "{{ value_json.radioModule.serial }}", NULL, NULL, NULL, true, "mdi:barcode");
     publishDiscoveryEntity("sensor", "radio_module_firmware", "Radio module firmware", "{{ value_json.radioModule.firmwareVersion }}", NULL, NULL, NULL, true, "mdi:chip");
+    publishDiscoveryEntity("sensor", "radio_frames_received", "Radio module frames received", "{{ value_json.radioModule.framesReceived }}", NULL, NULL, "total_increasing", true, "mdi:counter");
+    publishDiscoveryEntity("sensor", "radio_crc_errors", "Radio module CRC errors", "{{ value_json.radioModule.crcErrors }}", NULL, NULL, "total_increasing", true, "mdi:alert-circle-outline");
+    // null (no frame since boot) is rendered as "None", which Home Assistant shows as unknown
+    publishDiscoveryEntity("sensor", "radio_last_frame_age", "Time since last radio module frame", "{{ value_json.radioModule.lastFrameAge }}", "s", "duration", "measurement", true, NULL);
     publishDiscoveryEntity("sensor", "radio_module_bidcos_mac", "Radio address (BidCos)", "{{ value_json.radioModule.bidCosRadioMAC }}", NULL, NULL, NULL, true, "mdi:identifier");
     publishDiscoveryEntity("sensor", "radio_module_hmip_mac", "Radio address (HmIP)", "{{ value_json.radioModule.hmIPRadioMAC }}", NULL, NULL, NULL, true, "mdi:identifier");
     publishDiscoveryEntity("sensor", "radio_module_sgtin", "SGTIN", "{{ value_json.radioModule.sgtin }}", NULL, NULL, NULL, true, "mdi:barcode");

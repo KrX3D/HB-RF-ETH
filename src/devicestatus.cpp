@@ -52,8 +52,8 @@ static void formatMAC(uint32_t radioMAC, char *buf, size_t len)
     }
 }
 
-DeviceStatus::DeviceStatus(Settings *settings, SysInfo *sysInfo, UpdateCheck *updateCheck, Ethernet *ethernet, RawUartUdpListener *rawUartUdpListener, RadioModuleDetector *radioModuleDetector)
-    : _settings(settings), _sysInfo(sysInfo), _updateCheck(updateCheck), _ethernet(ethernet), _rawUartUdpListener(rawUartUdpListener), _radioModuleDetector(radioModuleDetector)
+DeviceStatus::DeviceStatus(Settings *settings, SysInfo *sysInfo, UpdateCheck *updateCheck, Ethernet *ethernet, RawUartUdpListener *rawUartUdpListener, RadioModuleConnector *radioModuleConnector, RadioModuleDetector *radioModuleDetector)
+    : _settings(settings), _sysInfo(sysInfo), _updateCheck(updateCheck), _ethernet(ethernet), _rawUartUdpListener(rawUartUdpListener), _radioModuleConnector(radioModuleConnector), _radioModuleDetector(radioModuleDetector)
 {
 }
 
@@ -128,6 +128,8 @@ cJSON *DeviceStatus::toJson()
     cJSON_AddNumberToObject(device, "uptime", (double)(esp_timer_get_time() / 1000000LL));
     cJSON_AddNumberToObject(device, "cpuUsage", round2(_sysInfo->getCpuUsage()));
     cJSON_AddNumberToObject(device, "memoryUsage", round2(_sysInfo->getMemoryUsage()));
+    cJSON_AddNumberToObject(device, "minFreeHeap", _sysInfo->getMinFreeHeap());
+    cJSON_AddNumberToObject(device, "largestFreeBlock", _sysInfo->getLargestFreeBlock());
     cJSON_AddStringToObject(device, "resetReason", SystemControl::getResetReason());
 
     ip4_addr_t ip, netmask, gateway, dns1, dns2;
@@ -162,6 +164,13 @@ cJSON *DeviceStatus::toJson()
         buf[0] = 0;
     }
     cJSON_AddStringToObject(radio, "firmwareVersion", buf);
+    cJSON_AddNumberToObject(radio, "framesReceived", _radioModuleConnector->getFrameCount());
+    cJSON_AddNumberToObject(radio, "crcErrors", _radioModuleConnector->getCrcErrorCount());
+    int32_t lastFrameAge = _radioModuleConnector->getLastFrameAge();
+    if (lastFrameAge >= 0)
+        cJSON_AddNumberToObject(radio, "lastFrameAge", lastFrameAge);
+    else
+        cJSON_AddNullToObject(radio, "lastFrameAge");
 
     _updateCheck->addToJson(root);
 

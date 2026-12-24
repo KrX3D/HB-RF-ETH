@@ -37,10 +37,11 @@ private:
     UpdateCheck *_updateCheck;
     Ethernet *_ethernet;
     RawUartUdpListener *_rawUartUdpListener;
+    RadioModuleConnector *_radioModuleConnector;
     RadioModuleDetector *_radioModuleDetector;
 
 public:
-    DeviceStatus(Settings *settings, SysInfo *sysInfo, UpdateCheck *updateCheck, Ethernet *ethernet, RawUartUdpListener *rawUartUdpListener, RadioModuleDetector *radioModuleDetector);
+    DeviceStatus(Settings *settings, SysInfo *sysInfo, UpdateCheck *updateCheck, Ethernet *ethernet, RawUartUdpListener *rawUartUdpListener, RadioModuleConnector *radioModuleConnector, RadioModuleDetector *radioModuleDetector);
 
     // Returns a new cJSON object, the caller has to free it with cJSON_Delete
     cJSON *toJson();
