@@ -407,6 +407,7 @@ export default {
     this.dns1 = this.$store.state.settings.dns1;
     this.dns2 = this.$store.state.settings.dns2;
     this.timesource = this.$store.state.settings.timesource;
+    this.dcfOffset = this.$store.state.settings.dcfOffset;
     this.gpsBaudrate = this.$store.state.settings.gpsBaudrate;
     this.ntpServer = this.$store.state.settings.ntpServer;
     this.ledBrightness = this.$store.state.settings.ledBrightness;
@@ -425,6 +426,7 @@ export default {
         this.dns1 = value.dns1;
         this.dns2 = value.dns2;
         this.timesource = value.timesource;
+        this.dcfOffset = value.dcfOffset;
         this.gpsBaudrate = value.gpsBaudrate;
         this.ntpServer = value.ntpServer;
         this.ledBrightness = value.ledBrightness;
@@ -480,12 +482,12 @@ export default {
       ipAddress
     },
     ntpServer: {
-      required: requiredIf("isNtpActived"),
+      required: requiredIf("isNtpActivated"),
       domainname,
       maxLength: maxLength(64)
     },
     dcfOffset: {
-      required: requiredIf("isDcfActived"),
+      required: requiredIf("isDcfActivated"),
       numeric
     },
     mqttServer: {
