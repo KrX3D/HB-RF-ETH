@@ -6,3 +6,10 @@ IDF="${IDF_PATH:-$HOME/.platformio/packages/framework-espidf}"
 CJSON="$IDF/components/json/cJSON"
 c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" test_updatehelpers.cpp "$CJSON/cJSON.c" -o /tmp/test_updatehelpers
 /tmp/test_updatehelpers release_upstream.json
+
+# The sanitizers report reads and writes outside of a buffer, which plain tests would miss
+SAN="-g -fsanitize=address,undefined -fno-sanitize-recover=all"
+c++ -std=gnu++17 -Wall $SAN -I../../include test_rawuart.cpp ../../src/hmframe.cpp -o /tmp/test_rawuart
+/tmp/test_rawuart
+c++ -std=gnu++17 -Wall $SAN -I../../include test_radioframes.cpp ../../src/hmframe.cpp ../../src/streamparser.cpp -o /tmp/test_radioframes
+/tmp/test_radioframes
