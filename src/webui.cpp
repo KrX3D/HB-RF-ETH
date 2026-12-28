@@ -28,6 +28,9 @@
 #include "systemcontrol.h"
 #include "mbedtls/md.h"
 #include "mbedtls/base64.h"
+#include "esp_timer.h"
+#include "lwip/sockets.h"
+#include "loginguard.h"
 
 static const char *TAG = "WebUI";
 
@@ -62,6 +65,57 @@ static RadioModuleConnector *_radioModuleConnector;
 static RadioModuleDetector *_radioModuleDetector;
 static DeviceStatus *_deviceStatus;
 static char _token[46];
+static LoginGuard _loginGuard;
+
+// Creates a new session token, all existing sessions become invalid.
+// After startup only called from the HTTP server task, so _token needs no lock.
+static void renew_token()
+{
+    uint8_t random[32];
+    esp_fill_random(random, sizeof(random));
+    const char *serial = _sysInfo->getSerialNumber();
+
+    unsigned char shaResult[32];
+
+    mbedtls_md_context_t ctx;
+    mbedtls_md_init(&ctx);
+    mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 0);
+    mbedtls_md_starts(&ctx);
+    mbedtls_md_update(&ctx, random, sizeof(random));
+    mbedtls_md_update(&ctx, (const unsigned char *)serial, strlen(serial));
+    mbedtls_md_finish(&ctx, shaResult);
+    mbedtls_md_free(&ctx);
+
+    size_t tokenLength;
+    mbedtls_base64_encode((unsigned char *)_token, sizeof(_token), &tokenLength, shaResult, sizeof(shaResult));
+    _token[tokenLength] = 0;
+}
+
+// The web UI stores both together, defaultPassword is only sent along with a token
+static void add_session(cJSON *root)
+{
+    cJSON_AddStringToObject(root, "token", _token);
+    cJSON_AddBoolToObject(root, "defaultPassword", _settings->isDefaultAdminPassword());
+}
+
+// IPv4 address of the client. All IPv6 clients share the value 0.
+static uint32_t get_client_address(httpd_req_t *req)
+{
+    struct sockaddr_in6 addr;
+    socklen_t len = sizeof(addr);
+    if (getpeername(httpd_req_to_sockfd(req), (struct sockaddr *)&addr, &len) != 0)
+        return 0;
+
+    if (addr.sin6_family == AF_INET)
+        return ((struct sockaddr_in *)&addr)->sin_addr.s_addr;
+
+    // the server listens on IPv6, IPv4 clients have a mapped address (::ffff:a.b.c.d)
+    const uint32_t *words = addr.sin6_addr.un.u32_addr;
+    if (words[0] == 0 && words[1] == 0 && words[2] == htonl(0xffff))
+        return words[3];
+
+    return 0;
+}
 
 const char *ip2str(ip4_addr_t addr, ip4_addr_t fallback)
 {
@@ -143,13 +197,38 @@ esp_err_t post_login_json_handler_func(httpd_req_t *req)
     {
         buffer[len] = 0;
 
+        uint32_t client = get_client_address(req);
+        int64_t now = esp_timer_get_time() / 1000;
+        int retryAfter = _loginGuard.secondsToWait(client, now);
+        // while the client has to wait, the password is not even checked
+        bool isBlocked = retryAfter > 0;
+
         cJSON *root = cJSON_Parse(buffer);
 
         char *password = cJSON_GetStringValue(cJSON_GetObjectItem(root, "password"));
 
-        bool isAuthenticated = (password != NULL) && (strcmp(password, _settings->getAdminPassword()) == 0);
+        bool isAuthenticated = !isBlocked && (password != NULL) && (strcmp(password, _settings->getAdminPassword()) == 0);
 
         cJSON_Delete(root);
+
+        if (isAuthenticated)
+        {
+            _loginGuard.loginSucceeded(client, now);
+        }
+        else if (!isBlocked)
+        {
+            _loginGuard.loginFailed(client, now);
+            retryAfter = _loginGuard.secondsToWait(client, now);
+            ESP_LOGW(TAG, "Login failed, next attempt possible in %d s", retryAfter);
+        }
+
+        char retryAfterHeader[12];
+        if (isBlocked)
+        {
+            snprintf(retryAfterHeader, sizeof(retryAfterHeader), "%d", retryAfter);
+            httpd_resp_set_status(req, "429 Too Many Requests");
+            httpd_resp_set_hdr(req, "Retry-After", retryAfterHeader);
+        }
 
         httpd_resp_set_type(req, "application/json");
         root = cJSON_CreateObject();
@@ -157,7 +236,11 @@ esp_err_t post_login_json_handler_func(httpd_req_t *req)
         cJSON_AddBoolToObject(root, "isAuthenticated", isAuthenticated);
         if (isAuthenticated)
         {
-            cJSON_AddStringToObject(root, "token", _token);
+            add_session(root);
+        }
+        else
+        {
+            cJSON_AddNumberToObject(root, "retryAfter", retryAfter);
         }
 
         const char *json = cJSON_Print(root);
@@ -418,8 +501,12 @@ esp_err_t post_settings_json_handler_func(httpd_req_t *req)
         strncpy(oldRepo, _settings->getUpdateRepo(), sizeof(oldRepo) - 1);
         oldRepo[sizeof(oldRepo) - 1] = 0;
 
-        if (adminPassword && strlen(adminPassword) > 0)
+        bool passwordChanged = adminPassword && strlen(adminPassword) > 0;
+        if (passwordChanged)
+        {
             _settings->setAdminPassword(adminPassword);
+            renew_token();
+        }
 
         _settings->setNetworkSettings(hostname, useDHCP, localIP, netmask, gateway, dns1, dns2);
         _settings->setTimesource(timesource);
@@ -470,6 +557,9 @@ esp_err_t post_settings_json_handler_func(httpd_req_t *req)
 
         add_settings(root);
         cJSON_AddBoolToObject(root, "restartRequired", restartRequired);
+        // keeps the client that changed the password logged in
+        if (passwordChanged)
+            add_session(root);
 
         const char *json = cJSON_Print(root);
         httpd_resp_sendstr(req, json);
@@ -668,24 +758,7 @@ WebUI::WebUI(Settings *settings, LED *statusLED, SysInfo *sysInfo, UpdateCheck *
     _radioModuleConnector = radioModuleConnector;
     _radioModuleDetector = radioModuleDetector;
 
-    char tokenBase[21];
-    *((uint32_t *)tokenBase) = esp_random();
-    *((uint32_t *)(tokenBase + sizeof(uint32_t))) = esp_random();
-    strcpy(tokenBase + 2 * sizeof(uint32_t), _sysInfo->getSerialNumber());
-
-    unsigned char shaResult[32];
-
-    mbedtls_md_context_t ctx;
-    mbedtls_md_init(&ctx);
-    mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 0);
-    mbedtls_md_starts(&ctx);
-    mbedtls_md_update(&ctx, (unsigned char *)tokenBase, 20);
-    mbedtls_md_finish(&ctx, shaResult);
-    mbedtls_md_free(&ctx);
-
-    size_t tokenLength;
-    mbedtls_base64_encode((unsigned char *)_token, sizeof(_token), &tokenLength, shaResult, sizeof(shaResult));
-    _token[tokenLength] = 0;
+    renew_token();
 }
 
 void WebUI::start()

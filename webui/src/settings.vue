@@ -621,6 +621,11 @@ export default {
         .then(
           () => {
             self.showSuccess = true;
+            // saving again must not count as another password change
+            self.adminPassword = "";
+            self.adminPasswordRepeat = "";
+            self.$v.adminPassword.$reset();
+            self.$v.adminPasswordRepeat.$reset();
             // stored now; the field shows the mask instead of the plain text
             self.mqttPassword = "";
             self.$v.mqttPassword.$reset();
