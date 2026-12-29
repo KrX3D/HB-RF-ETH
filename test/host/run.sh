@@ -20,5 +20,7 @@ c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" test_settingshelpers.cpp "$CJS
 SAN="-g -fsanitize=address,undefined -fno-sanitize-recover=all"
 c++ -std=gnu++17 -Wall $SAN -I../../include test_rawuart.cpp ../../src/hmframe.cpp -o /tmp/test_rawuart
 /tmp/test_rawuart
+c++ -std=gnu++17 -Wall $SAN -I../../include test_uploadhelpers.cpp -o /tmp/test_uploadhelpers
+/tmp/test_uploadhelpers
 c++ -std=gnu++17 -Wall $SAN -I../../include test_radioframes.cpp ../../src/hmframe.cpp ../../src/streamparser.cpp -o /tmp/test_radioframes
 /tmp/test_radioframes
