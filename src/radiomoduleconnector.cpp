@@ -27,7 +27,6 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 
-static const char *TAG = "RadioModuleConnector";
 
 void serialQueueHandlerTask(void *parameter)
 {
@@ -44,14 +43,13 @@ RadioModuleConnector::RadioModuleConnector(LED *redLED, LED *greenLed, LED *blue
     io_conf.pull_up_en = GPIO_PULLUP_DISABLE;
     gpio_config(&io_conf);
 
-    uart_config_t uart_config = {
-        .baud_rate = 115200,
-        .data_bits = UART_DATA_8_BITS,
-        .parity = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .rx_flow_ctrl_thresh = 0,
-        .source_clk = UART_SCLK_APB};
+    uart_config_t uart_config = {};
+    uart_config.baud_rate = 115200;
+    uart_config.data_bits = UART_DATA_8_BITS;
+    uart_config.parity = UART_PARITY_DISABLE;
+    uart_config.stop_bits = UART_STOP_BITS_1;
+    uart_config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uart_config.source_clk = UART_SCLK_APB;
     uart_param_config(UART_NUM_1, &uart_config);
     uart_set_pin(UART_NUM_1, HM_TX_PIN, HM_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
@@ -63,7 +61,7 @@ void RadioModuleConnector::start()
 {
     setLED(false, false, false);
 
-    uart_driver_install(UART_NUM_1, UART_FIFO_LEN * 2, 0, 20, &_uart_queue, 0);
+    uart_driver_install(UART_NUM_1, UART_HW_FIFO_LEN(UART_NUM_1) * 2, 0, 20, &_uart_queue, 0);
 
     xTaskCreate(serialQueueHandlerTask, "RadioModuleConnector_UART_QueueHandler", 4096, this, 15, &_tHandle);
     resetModule();
@@ -105,13 +103,13 @@ void RadioModuleConnector::sendFrame(unsigned char *buffer, uint16_t len)
 void RadioModuleConnector::_serialQueueHandler()
 {
     uart_event_t event;
-    uint8_t *buffer = (uint8_t *)malloc(UART_FIFO_LEN);
+    uint8_t *buffer = (uint8_t *)malloc(UART_HW_FIFO_LEN(UART_NUM_1));
 
     uart_flush_input(UART_NUM_1);
 
     for (;;)
     {
-        if (xQueueReceive(_uart_queue, (void *)&event, (portTickType)portMAX_DELAY))
+        if (xQueueReceive(_uart_queue, (void *)&event, portMAX_DELAY))
         {
             switch (event.type)
             {

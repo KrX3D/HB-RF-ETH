@@ -35,23 +35,23 @@ static uint8_t bin2bcd(uint8_t val)
 
 const uint8_t daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 
-static bool _isDriverInstalled = false;
+#define I2C_TIMEOUT_MS 50
+
+static i2c_master_bus_handle_t _bus = NULL;
 
 static void i2c_master_init()
 {
-    if (_isDriverInstalled)
+    if (_bus)
         return;
 
-    i2c_config_t i2c_config = {
-        .mode = I2C_MODE_MASTER,
-        .sda_io_num = HM_SDA_PIN,
-        .scl_io_num = HM_SCL_PIN,
-        .sda_pullup_en = GPIO_PULLUP_ENABLE,
-        .scl_pullup_en = GPIO_PULLUP_ENABLE,
-        .master{.clk_speed = 100000}};
-    i2c_param_config(I2C_NUM_0, &i2c_config);
-    i2c_driver_install(I2C_NUM_0, I2C_MODE_MASTER, 0, 0, 0);
-    _isDriverInstalled = true;
+    i2c_master_bus_config_t bus_config = {};
+    bus_config.i2c_port = I2C_NUM_0;
+    bus_config.sda_io_num = HM_SDA_PIN;
+    bus_config.scl_io_num = HM_SCL_PIN;
+    bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
+    bus_config.glitch_ignore_cnt = 7;
+    bus_config.flags.enable_internal_pullup = true;
+    ESP_ERROR_CHECK_WITHOUT_ABORT(i2c_new_master_bus(&bus_config, &_bus));
 }
 
 Rtc *Rtc::detect()
@@ -85,22 +85,24 @@ Rtc *Rtc::detect()
 Rtc::Rtc(uint8_t address, uint8_t reg_start) : _address(address), _reg_start(reg_start)
 {
     i2c_master_init();
+
+    i2c_device_config_t device_config = {};
+    device_config.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    device_config.device_address = address;
+    device_config.scl_speed_hz = 100000;
+    if (_bus)
+        ESP_ERROR_CHECK_WITHOUT_ABORT(i2c_master_bus_add_device(_bus, &device_config, &_device));
 }
 
 Rtc::~Rtc()
 {
+    if (_device)
+        i2c_master_bus_rm_device(_device);
 }
 
 bool Rtc::begin()
 {
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
-    i2c_master_start(cmd);
-    i2c_master_write_byte(cmd, (_address << 1) | I2C_MASTER_WRITE, true);
-    i2c_master_stop(cmd);
-    esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 50 / portTICK_RATE_MS);
-    i2c_cmd_link_delete(cmd);
-
-    return ret == ESP_OK;
+    return _device && i2c_master_probe(_bus, _address, I2C_TIMEOUT_MS) == ESP_OK;
 }
 
 struct timeval Rtc::GetTime()
@@ -109,17 +111,7 @@ struct timeval Rtc::GetTime()
 
     uint8_t rawData[7] = {0};
 
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
-    i2c_master_start(cmd);
-    i2c_master_write_byte(cmd, _address << 1 | I2C_MASTER_WRITE, true);
-    i2c_master_write_byte(cmd, _reg_start, true);
-    i2c_master_start(cmd);
-    i2c_master_write_byte(cmd, _address << 1 | I2C_MASTER_READ, true);
-    i2c_master_read(cmd, rawData, sizeof(rawData) - 1, I2C_MASTER_ACK);
-    i2c_master_read_byte(cmd, rawData + sizeof(rawData) - 1, I2C_MASTER_NACK);
-    i2c_master_stop(cmd);
-    esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 50 / portTICK_RATE_MS);
-    i2c_cmd_link_delete(cmd);
+    esp_err_t ret = i2c_master_transmit_receive(_device, &_reg_start, 1, rawData, sizeof(rawData), I2C_TIMEOUT_MS);
 
     if (ret != ESP_OK)
     {
@@ -189,20 +181,8 @@ void Rtc::SetTime(struct timeval now)
     }
     days++;
 
-    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
-    i2c_master_start(cmd);
-    i2c_master_write_byte(cmd, _address << 1 | I2C_MASTER_WRITE, true);
-    i2c_master_write_byte(cmd, _reg_start, true);
-    i2c_master_write_byte(cmd, bin2bcd(seconds), true);
-    i2c_master_write_byte(cmd, bin2bcd(minutes), true);
-    i2c_master_write_byte(cmd, bin2bcd(hours), true);
-    i2c_master_write_byte(cmd, 0, true);
-    i2c_master_write_byte(cmd, bin2bcd(days), true);
-    i2c_master_write_byte(cmd, bin2bcd(month), true);
-    i2c_master_write_byte(cmd, bin2bcd(year), true);
-    i2c_master_stop(cmd);
-    esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 50 / portTICK_RATE_MS);
-    i2c_cmd_link_delete(cmd);
+    const uint8_t data[] = {_reg_start, bin2bcd(seconds), bin2bcd(minutes), bin2bcd(hours), 0, bin2bcd(days), bin2bcd(month), bin2bcd(year)};
+    esp_err_t ret = i2c_master_transmit(_device, data, sizeof(data), I2C_TIMEOUT_MS);
 
     if (ret != ESP_OK)
     {
@@ -222,16 +202,8 @@ bool RtcRX8130::begin()
 {
     if (Rtc::begin())
     {
-        i2c_cmd_handle_t cmd = i2c_cmd_link_create();
-        i2c_master_start(cmd);
-        i2c_master_write_byte(cmd, _address << 1 | I2C_MASTER_WRITE, true);
-        i2c_master_write_byte(cmd, 0x1f, true);
-        i2c_master_write_byte(cmd, 0x31, true);
-        i2c_master_stop(cmd);
-        esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 50 / portTICK_RATE_MS);
-        i2c_cmd_link_delete(cmd);
-
-        return ret == ESP_OK;
+        const uint8_t data[] = {0x1f, 0x31};
+        return i2c_master_transmit(_device, data, sizeof(data), I2C_TIMEOUT_MS) == ESP_OK;
     }
     else
     {

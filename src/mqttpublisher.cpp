@@ -79,22 +79,22 @@ void MqttPublisher::start()
     snprintf(_deviceId, sizeof(_deviceId), "hb-rf-eth_%s", _deviceStatus->getSerialNumber());
 
     esp_mqtt_client_config_t config = {};
-    config.host = _settings->getMqttServer();
-    config.port = _settings->getMqttPort();
-    config.transport = MQTT_TRANSPORT_OVER_TCP;
-    config.protocol_ver = MQTT_PROTOCOL_V_3_1_1;
-    config.client_id = _deviceId;
+    config.broker.address.hostname = _settings->getMqttServer();
+    config.broker.address.port = _settings->getMqttPort();
+    config.broker.address.transport = MQTT_TRANSPORT_OVER_TCP;
+    config.session.protocol_ver = MQTT_PROTOCOL_V_3_1_1;
+    config.credentials.client_id = _deviceId;
     if (strlen(_settings->getMqttUser()) > 0)
     {
-        config.username = _settings->getMqttUser();
-        config.password = _settings->getMqttPassword();
+        config.credentials.username = _settings->getMqttUser();
+        config.credentials.authentication.password = _settings->getMqttPassword();
     }
-    config.keepalive = 60;
-    config.lwt_topic = _statusTopic;
-    config.lwt_msg = "offline";
-    config.lwt_qos = 1;
-    config.lwt_retain = 1;
-    config.buffer_size = 2048;
+    config.session.keepalive = 60;
+    config.session.last_will.topic = _statusTopic;
+    config.session.last_will.msg = "offline";
+    config.session.last_will.qos = 1;
+    config.session.last_will.retain = 1;
+    config.buffer.size = 2048;
 
     _client = esp_mqtt_client_init(&config);
     if (_client == NULL)

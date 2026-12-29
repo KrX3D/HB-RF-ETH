@@ -1,0 +1,42 @@
+# Settings that differ from the ESP-IDF defaults. PlatformIO generates sdkconfig.hb-rf-eth from
+# this file; delete that file after a change here, otherwise the change is ignored.
+
+# Board
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_RTC_CLK_SRC_INT_8MD256=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Online updates never replace the bootloader. Boards still have the one they were first flashed with.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# Compiler
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_COMPILER_STACK_CHECK_MODE_STRONG=y
+
+# System. app_main keeps all service objects on its stack, 1.4.0 crashed because it was too small.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_UART_ISR_IN_IRAM=y
+
+# CPU usage in the status API
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+
+# Network. The RMII clock pins are set in src/ethernet.cpp.
+CONFIG_ETH_DMA_BUFFER_SIZE=1600
+CONFIG_ETH_DMA_RX_BUFFER_NUM=20
+CONFIG_ETH_DMA_TX_BUFFER_NUM=20
+CONFIG_LWIP_LOCAL_HOSTNAME="hb-rf-eth"
+CONFIG_LWIP_IRAM_OPTIMIZATION=y
+CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
+CONFIG_LWIP_MAX_SOCKETS=16
+CONFIG_LWIP_MAX_UDP_PCBS=32
+CONFIG_LWIP_TCP_SYNMAXRTX=6
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# MQTT is only used without TLS and websockets
+CONFIG_MQTT_TRANSPORT_SSL=n
+CONFIG_MQTT_TRANSPORT_WEBSOCKET=n

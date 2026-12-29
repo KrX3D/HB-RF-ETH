@@ -26,7 +26,6 @@
 #include "led.h"
 #include "streamparser.h"
 #include <atomic>
-#define _Atomic(X) std::atomic<X>
 
 class FrameHandler
 {
@@ -41,12 +40,12 @@ private:
     LED *_greenLED;
     LED *_blueLED;
     StreamParser *_streamParser;
-    std::atomic<FrameHandler *> _frameHandler = ATOMIC_VAR_INIT(0);
+    std::atomic<FrameHandler *> _frameHandler{nullptr};
     QueueHandle_t _uart_queue;
     TaskHandle_t _tHandle = NULL;
-    std::atomic<uint32_t> _frameCount = ATOMIC_VAR_INIT(0);
-    std::atomic<uint32_t> _crcErrorCount = ATOMIC_VAR_INIT(0);
-    std::atomic<uint32_t> _lastFrameTime = ATOMIC_VAR_INIT(0); // seconds since boot
+    std::atomic<uint32_t> _frameCount{0};
+    std::atomic<uint32_t> _crcErrorCount{0};
+    std::atomic<uint32_t> _lastFrameTime{0}; // seconds since boot
 
     void _handleFrame(unsigned char *buffer, uint16_t len);
 

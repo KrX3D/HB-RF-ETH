@@ -20,7 +20,7 @@
 #pragma once
 
 #include "driver/gpio.h"
-#include "soc/adc_channel.h"
+#include "hal/adc_types.h"
 
 #define HM_RX_PIN GPIO_NUM_35
 #define HM_TX_PIN GPIO_NUM_2
@@ -39,10 +39,11 @@
 
 #define DCF_PIN GPIO_NUM_39
 
-#define BOARD_REV_SENSE_CHANNEL ((adc_channel_t)ADC1_GPIO36_CHANNEL)
+#define BOARD_REV_SENSE_CHANNEL ADC_CHANNEL_0 // GPIO 36
 #define BOARD_REV_SENSE_UNIT ADC_UNIT_1
 
 #define ETH_PHY_ADDR 0
 #define ETH_POWER_PIN GPIO_NUM_13
+#define ETH_CLK_PIN GPIO_NUM_17
 #define ETH_MDC_PIN GPIO_NUM_32
 #define ETH_MDIO_PIN GPIO_NUM_33

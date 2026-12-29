@@ -30,6 +30,7 @@
 #include "mbedtls/md.h"
 #include "mbedtls/base64.h"
 #include "esp_timer.h"
+#include "esp_random.h"
 #include "lwip/sockets.h"
 #include "loginguard.h"
 #include "uploadhelpers.h"
@@ -150,7 +151,7 @@ void formatRadioMAC(uint32_t radioMAC, char *buf)
     }
     else
     {
-        sprintf(buf, "0x%06X", radioMAC);
+        sprintf(buf, "0x%06lX", (unsigned long)radioMAC);
     }
 }
 

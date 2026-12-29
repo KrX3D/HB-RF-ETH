@@ -1,0 +1,6 @@
+dependencies:
+  idf: ">=6.1.1"
+  espressif/cjson: "1.7.19~2"
+  espressif/lan87xx: "1.1.0"
+  espressif/mdns: "1.16.1"
+  espressif/mqtt: "1.2.0"

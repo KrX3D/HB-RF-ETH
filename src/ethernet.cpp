@@ -70,19 +70,22 @@ Ethernet::Ethernet(Settings *settings) : _settings(settings), _isConnected(false
         }
     }
 
-    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_eth_set_default_handlers(_eth_netif));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_event_handler_register(ETH_EVENT, ESP_EVENT_ANY_ID, &::_handleETHEvent, (void *)this));
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, &::_handleIPEvent, (void *)this));
 
     _phy_config = ETH_PHY_DEFAULT_CONFIG();
     _phy_config.phy_addr = ETH_PHY_ADDR;
     _phy_config.reset_gpio_num = ETH_POWER_PIN;
-    _phy = esp_eth_phy_new_lan8720(&_phy_config);
+    _phy = esp_eth_phy_new_lan87xx(&_phy_config);
 
     _mac_config = ETH_MAC_DEFAULT_CONFIG();
-    _mac_config.smi_mdc_gpio_num = ETH_MDC_PIN;
-    _mac_config.smi_mdio_gpio_num = ETH_MDIO_PIN;
-    _mac = esp_eth_mac_new_esp32(&_mac_config);
+    eth_esp32_emac_config_t emac_config = ETH_ESP32_EMAC_DEFAULT_CONFIG();
+    emac_config.smi_gpio.mdc_num = ETH_MDC_PIN;
+    emac_config.smi_gpio.mdio_num = ETH_MDIO_PIN;
+    // The ESP32 generates the 50 MHz clock for the PHY. Without the right pin there is no network at all.
+    emac_config.clock_config.rmii.clock_mode = EMAC_CLK_OUT;
+    emac_config.clock_config.rmii.clock_gpio = ETH_CLK_PIN;
+    _mac = esp_eth_mac_new_esp32(&emac_config, &_mac_config);
 
     _eth_config = ETH_DEFAULT_CONFIG(_mac, _phy);
     _eth_handle = NULL;

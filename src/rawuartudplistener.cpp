@@ -18,6 +18,7 @@
  */
 
 #include "rawuartudplistener.h"
+#include "esp_timer.h"
 #include "hmframe.h"
 #include "esp_log.h"
 #include "udphelper.h"
@@ -186,7 +187,7 @@ void RawUartUdpListener::_udpQueueHandler()
 
     for (;;)
     {
-        if (xQueueReceive(_udp_queue, &event, (portTickType)(100 / portTICK_PERIOD_MS)) == pdTRUE)
+        if (xQueueReceive(_udp_queue, &event, 100 / portTICK_PERIOD_MS) == pdTRUE)
         {
             handlePacket(event->pb, event->addr, event->port);
             pbuf_free(event->pb);
@@ -210,16 +211,8 @@ bool RawUartUdpListener::_udpReceivePacket(pbuf *pb, const ip_addr_t *addr, uint
 
     e->pb = pb;
 
-    #pragma GCC diagnostic push
-    #pragma GCC diagnostic ignored "-Wpointer-arith"
-
-    ip_hdr *iphdr = reinterpret_cast<ip_hdr *>(pb->payload - UDP_HLEN - IP_HLEN);
-    e->addr.addr = iphdr->src.addr;
-
-    udp_hdr *udphdr = reinterpret_cast<udp_hdr *>(pb->payload - UDP_HLEN);
-    e->port = ntohs(udphdr->src);
-
-    #pragma GCC diagnostic pop
+    e->addr = *ip_2_ip4(addr);
+    e->port = port;
 
     // Never wait here: this is the lwIP thread, and the task that empties the queue needs it to send.
     // Waiting for a full queue would block both forever, and with them the whole network.

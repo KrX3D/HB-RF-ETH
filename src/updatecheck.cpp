@@ -24,7 +24,7 @@
 #include "esp_ota_ops.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "mbedtls/sha256.h"
+#include "psa/crypto.h"
 #include <string.h>
 #include <strings.h>
 #include <limits.h>
@@ -320,9 +320,8 @@ bool UpdateCheck::download(const char *url, const char *sha256, int expectedSize
     esp_ota_handle_t ota = 0;
     char *buffer = NULL;
     int total = 0;
-    mbedtls_sha256_context sha;
-    mbedtls_sha256_init(&sha);
-    mbedtls_sha256_starts_ret(&sha, 0);
+    psa_hash_operation_t sha = PSA_HASH_OPERATION_INIT;
+    psa_hash_setup(&sha, PSA_ALG_SHA_256);
 
     const esp_partition_t *partition = esp_ota_get_next_update_partition(NULL);
     esp_http_client_handle_t client = createClient(url);
@@ -374,7 +373,7 @@ bool UpdateCheck::download(const char *url, const char *sha256, int expectedSize
             setState(UPDATE_STATE_ERROR, "Not a valid firmware image");
             goto cleanup;
         }
-        mbedtls_sha256_update_ret(&sha, (unsigned char *)buffer, read);
+        psa_hash_update(&sha, (unsigned char *)buffer, read);
         total += read;
 
         if (expectedSize > 0)
@@ -392,7 +391,13 @@ bool UpdateCheck::download(const char *url, const char *sha256, int expectedSize
     {
         unsigned char digest[32];
         char hex[65];
-        mbedtls_sha256_finish_ret(&sha, digest);
+        size_t digestLength = 0;
+        // an error of any hash function above ends up here
+        if (psa_hash_finish(&sha, digest, sizeof(digest), &digestLength) != PSA_SUCCESS || digestLength != sizeof(digest))
+        {
+            setState(UPDATE_STATE_ERROR, "Could not calculate the SHA-256 checksum");
+            goto cleanup;
+        }
         for (int i = 0; i < 32; i++)
             sprintf(hex + 2 * i, "%02x", digest[i]);
         if (strcmp(hex, sha256) != 0)
@@ -422,7 +427,7 @@ cleanup:
     if (otaStarted)
         esp_ota_abort(ota);
     free(buffer);
-    mbedtls_sha256_free(&sha);
+    psa_hash_abort(&sha);
     if (client)
         esp_http_client_cleanup(client);
     return ok;
