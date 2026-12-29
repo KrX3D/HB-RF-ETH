@@ -76,7 +76,7 @@ public:
   void clear();
 
   char *getAdminPassword();
-  void setAdminPassword(char* password);
+  void setAdminPassword(const char* password);
   bool isDefaultAdminPassword();
 
   char *getHostname();
@@ -87,7 +87,7 @@ public:
   ip4_addr_t getDns1();
   ip4_addr_t getDns2();
 
-  void setNetworkSettings(char *hostname, bool useDHCP, ip4_addr_t localIP, ip4_addr_t netmask, ip4_addr_t gateway, ip4_addr_t dns1, ip4_addr_t dns2);
+  void setNetworkSettings(const char *hostname, bool useDHCP, ip4_addr_t localIP, ip4_addr_t netmask, ip4_addr_t gateway, ip4_addr_t dns1, ip4_addr_t dns2);
 
   timesource_t getTimesource();
   void setTimesource(timesource_t timesource);
@@ -99,7 +99,7 @@ public:
   void setGpsBaudrate(int baudrate);
 
   char *getNtpServer();
-  void setNtpServer(char *ntpServer);
+  void setNtpServer(const char *ntpServer);
 
   int getLEDBrightness();
   void setLEDBrightness(int brightness);
