@@ -32,7 +32,10 @@ Hierbei gilt, dass bei einer debmatic oder piVCCU3 Installation immer nur ein Fu
 * MDNS Server um Platine im Netzwerk bekannt zu machen
 * Netzwerkeinsellungen per DHCP oder statisch konfigurierbar
 * WebUI zur Konfiguration (helles und dunkles Design, umschaltbar oben rechts: Hell / Dunkel / wie System)
-  * Intialpasswort: admin
+  * Initialpasswort: admin (die WebUI warnt, solange es aktiv ist)
+  * Nach drei falschen Passwörtern muss die jeweilige IP Adresse vor dem nächsten Versuch warten: erst 5 Sekunden, dann jeweils doppelt so lange, höchstens 5 Minuten. 15 Minuten nach dem letzten Fehlversuch oder nach einer erfolgreichen Anmeldung beginnt die Zählung neu.
+  * Eine Passwortänderung meldet alle anderen Browser und API Clients ab
+  * Die WebUI ist nur über unverschlüsseltes HTTP erreichbar und gehört nicht ins Internet
 * Firmware Update per Webinterface
 * Erkennung des Funkmoduls und Ausgabe von Typ, Seriennummer, Funkadresse und SGTIN in der WebUI
 * Regelmäßige Prüfung auf Firmwareupdates
@@ -49,6 +52,8 @@ Mit Login (Header `Authorization: Token <token>` aus `/login.json`):
 | `GET` | `/api/update` | Status des Online-Updates |
 | `POST` | `/api/update/check` | Jetzt nach Updates suchen |
 | `POST` | `/api/update/install` | Neuere Firmware installieren (`{"force": true}` erlaubt auch gleiche/ältere Versionen) |
+
+Das Token gilt bis zum nächsten Neustart oder bis das Passwort geändert wird. `/login.json` antwortet nach zu vielen Fehlversuchen mit `429` und der Wartezeit in Sekunden (`Retry-After` Header und `retryAfter` im JSON).
 
 
 Der Status kann ohne Anmeldung per `GET http://<hb-rf-eth>/api/v1/status` als JSON abgerufen werden:
