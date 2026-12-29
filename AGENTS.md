@@ -1,6 +1,6 @@
 # HB-RF-ETH: agent guide
 
-ESP32 firmware (C++, ESP-IDF 4.3.2 through PlatformIO) with an embedded web UI (Vue 2, Parcel 1). It connects a Homematic radio module to a CCU over the network. This is a fork of [alexreinert/HB-RF-ETH](https://github.com/alexreinert/HB-RF-ETH).
+ESP32 firmware (C++, ESP-IDF 4.3.2 through PlatformIO) with an embedded web UI (Vue 2, Rsbuild 2). It connects a Homematic radio module to a CCU over the network. This is a fork of [alexreinert/HB-RF-ETH](https://github.com/alexreinert/HB-RF-ETH).
 
 Features, REST API, MQTT topics, LED codes and factory reset are in [README.md](README.md) (German). Update it in the same PR when you change one of them.
 
@@ -16,23 +16,23 @@ Hardware test status, decisions and known issues are on the maintainer's knowled
 
 ## Build and test
 
-You need PlatformIO and Node 16, the version CI uses (the web UI dependencies do not install on Node 24). Check `node -v` first. In HomeClaude the default Node is newer and `pio` is not on the `PATH`:
+You need PlatformIO and Node 22.12 or newer (CI uses 24). In HomeClaude `pio` is not on the `PATH`:
 
 ```sh
-mkdir -p /tmp/n16 && curl -sf https://nodejs.org/dist/v16.20.2/node-v16.20.2-linux-x64.tar.xz | tar xJ -C /tmp/n16
-export PATH=/tmp/n16/node-v16.20.2-linux-x64/bin:$HOME/.platformio/penv/bin:$PATH
+export PATH=$HOME/.platformio/penv/bin:$PATH
 ```
 
 Then, from the repo root:
 
 ```sh
-(cd webui && NODE_ENV= npm ci --include=dev)   # NODE_ENV=production would skip the build tools
+(cd webui && NODE_ENV= npm ci --include=dev --ignore-scripts)   # NODE_ENV=production would skip the build tools
 pio run -e hb-rf-eth                           # builds the web UI, then the firmware
 test/host/run.sh                               # after pio run: uses cJSON from PlatformIO's ESP-IDF
 ```
 
 - Output: `.pio/build/hb-rf-eth/firmware_<version>.bin`. It must fit into a 1,900,544 byte OTA slot (`partitions.csv`).
-- `build_webui.py` skips the web UI without an error if `npm` is missing. The firmware then embeds an old `webui/dist`.
+- `build_webui.py` builds the web UI, checks that `webui/dist` holds exactly the expected files and compresses them. It stops the firmware build if `npm` or a file is missing.
+- `(cd webui && npm run check)` opens the built pages in headless Chrome and fails on a blank page. A green bundle proves nothing: a missing `process.env.BUILD` in `rsbuild.config.mjs` builds fine and shows an empty page. Set `CHROME` if the browser is not found.
 - **A local build carries the version from `version.txt`, not the next release version.** Flashed on a board, it can look older than the installed release, and the board then offers that release as an update. The PR build from CI has the right version.
 - The host tests cover only `include/updatehelpers.h` (version compare, release JSON, buffer growth). Nothing tests the CCU connection, the radio module, MQTT or the web UI.
 
@@ -72,5 +72,6 @@ To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comm
 - **New MQTT command:** keep ignoring retained messages. A retained `restart` would restart the board forever.
 - **New service object in `app_main`:** it lives on the main task stack, for the whole runtime. That stack overflowed in 1.4.0 and is now 8192 bytes (`CONFIG_ESP_MAIN_TASK_STACK_SIZE`).
 - **Large buffers:** heap is short while TLS and MQTT are active. A fixed 64 KB buffer failed on the board; `readAllGrowing` in `include/updatehelpers.h` starts small and grows.
-- **Embedded files:** their names (`main.1e43358e.js`, ...) are listed in `platformio.ini`, `src/CMakeLists.txt` and `src/webui.cpp`. If a web UI build produces other names, change all three. Certificates in `certs/github_ca.pem` are listed in the first two.
+- **Embedded files:** the web UI files have fixed names (`index.html`, `main.js`, `main.css`, `favicon.ico`), listed in `build_webui.py`, `platformio.ini`, `src/CMakeLists.txt` and `src/webui.cpp`. A new file must be added to all four. Certificates in `certs/github_ca.pem` are listed in `platformio.ini` and `src/CMakeLists.txt`.
+- **Web UI libraries:** Bootstrap, Bootstrap-Vue and vue-i18n are pinned on purpose; Bootstrap 4.6.2 changes font sizes. The supported browsers are listed in `webui/rsbuild.config.mjs`.
 - **GitHub changes its certificate authority:** online updates fail until the new root is in `certs/github_ca.pem`. ESP-IDF 4.3.2 cannot use the certificate bundle in `esp_http_client`.

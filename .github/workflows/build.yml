@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 16
+          node-version: 24
           cache: npm
           cache-dependency-path: webui/package-lock.json
 
@@ -33,7 +33,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install WebUI dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
         working-directory: webui
 
       - name: Install PlatformIO
@@ -57,6 +57,11 @@ jobs:
 
       - name: Build firmware
         run: pio run -e hb-rf-eth
+
+      # A bundle can build fine and still crash on start (blank page)
+      - name: Check that the web UI renders
+        run: npm run check
+        working-directory: webui
 
       - name: Host unit tests
         run: test/host/run.sh
