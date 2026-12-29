@@ -36,6 +36,7 @@ Hierbei gilt, dass bei einer debmatic oder piVCCU3 Installation immer nur ein Fu
   * Nach drei falschen Passwörtern muss die jeweilige IP Adresse vor dem nächsten Versuch warten: erst 5 Sekunden, dann jeweils doppelt so lange, höchstens 5 Minuten. 15 Minuten nach dem letzten Fehlversuch oder nach einer erfolgreichen Anmeldung beginnt die Zählung neu.
   * Eine Passwortänderung meldet alle anderen Browser und API Clients ab
   * Die WebUI ist nur über unverschlüsseltes HTTP erreichbar und gehört nicht ins Internet
+* Solange eine CCU verbunden ist, werden Verbindungsversuche anderer IP Adressen abgelehnt. raw-uart (UDP 3008) selbst hat aber weder Anmeldung noch Verschlüsselung, der Zugriff sollte daher per Firewall auf die CCU beschränkt werden. Bekommt die CCU eine neue IP Adresse, kann sie sich 5 Sekunden nach dem letzten Paket der alten Adresse verbinden.
 * Firmware Update per Webinterface
 * Erkennung des Funkmoduls und Ausgabe von Typ, Seriennummer, Funkadresse und SGTIN in der WebUI
 * Regelmäßige Prüfung auf Firmwareupdates

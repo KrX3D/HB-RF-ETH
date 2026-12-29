@@ -28,6 +28,7 @@ private:
     unsigned char _buffer[1024];
     std::function<void(unsigned char *buffer, uint16_t len)> _processor;
     uint16_t _buffer_pos;
+    bool _isTooLong; // drops the rest of a line that does not fit into _buffer
 
 public:
     LineReader(std::function<void(unsigned char *buffer, uint16_t len)> processor);

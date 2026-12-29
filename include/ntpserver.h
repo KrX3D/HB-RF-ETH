@@ -24,6 +24,7 @@
 #include "lwip/udp.h"
 #include "lwip/priv/tcpip_priv.h"
 #include "systemclock.h"
+#include "loglimiter.h"
 
 typedef unsigned long long tstamp;
 
@@ -45,6 +46,7 @@ typedef struct ntp_packet
 class NtpServer {
   private:
     SystemClock* _clk;
+    LogLimiter _logLimiter;
     udp_pcb* _pcb;
     QueueHandle_t _udp_queue;
     TaskHandle_t _tHandle = NULL;

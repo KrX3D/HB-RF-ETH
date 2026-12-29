@@ -33,6 +33,7 @@
 #include "lwip/sockets.h"
 #include "loginguard.h"
 #include "uploadhelpers.h"
+#include "jsonhelpers.h"
 
 static const char *TAG = "WebUI";
 
@@ -153,6 +154,14 @@ void formatRadioMAC(uint32_t radioMAC, char *buf)
     }
 }
 
+// Parses a request body, returns NULL if it is invalid or nested deeper than any valid request
+static cJSON *parse_request_json(const char *json)
+{
+    return isJsonNestingOk(json, 4) ? cJSON_Parse(json) : NULL;
+}
+
+#define MAX_BODY_RECV_TIMEOUTS 3
+
 // Receives the complete request body into buffer (zero terminated).
 // Returns the number of bytes received or -1 on error / if the body is too large.
 int receive_body(httpd_req_t *req, char *buffer, size_t bufferSize)
@@ -161,10 +170,11 @@ int receive_body(httpd_req_t *req, char *buffer, size_t bufferSize)
         return -1;
 
     size_t received = 0;
+    int timeouts = 0;
     while (received < req->content_len)
     {
         int len = httpd_req_recv(req, buffer + received, req->content_len - received);
-        if (len == HTTPD_SOCK_ERR_TIMEOUT)
+        if (len == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < MAX_BODY_RECV_TIMEOUTS)
             continue;
         if (len <= 0)
             return -1;
@@ -205,7 +215,7 @@ esp_err_t post_login_json_handler_func(httpd_req_t *req)
         // while the client has to wait, the password is not even checked
         bool isBlocked = retryAfter > 0;
 
-        cJSON *root = cJSON_Parse(buffer);
+        cJSON *root = parse_request_json(buffer);
 
         char *password = cJSON_GetStringValue(cJSON_GetObjectItem(root, "password"));
 
@@ -496,7 +506,7 @@ esp_err_t post_settings_json_handler_func(httpd_req_t *req)
     if (buffer == NULL)
         return ESP_FAIL;
     int len = receive_body(req, buffer, 2048);
-    cJSON *root = (len > 0) ? cJSON_Parse(buffer) : NULL;
+    cJSON *root = (len > 0) ? parse_request_json(buffer) : NULL;
     free(buffer);
 
     if (cJSON_IsObject(root))
@@ -648,7 +658,7 @@ esp_err_t post_update_install_handler_func(httpd_req_t *req)
     char buffer[128];
     if (receive_body(req, buffer, sizeof(buffer)) > 0)
     {
-        cJSON *root = cJSON_Parse(buffer);
+        cJSON *root = parse_request_json(buffer);
         force = cJSON_GetBoolValue(cJSON_GetObjectItem(root, "force"), false);
         cJSON_Delete(root);
     }
