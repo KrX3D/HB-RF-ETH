@@ -25,21 +25,32 @@ const moduleLogin = {
   namespaced: true,
   state: () => ({
     isLoggedIn: localStorage.getItem("hb-rf-eth-pw") != null,
-    token: localStorage.getItem("hb-rf-eth-pw")
+    token: localStorage.getItem("hb-rf-eth-pw"),
+    defaultPassword: localStorage.getItem("hb-rf-eth-default-pw") != null
   }),
   mutations: {
-    login(state, token) {
-      localStorage.setItem("hb-rf-eth-pw", token);
-      state.token = token;
+    // session: { token, defaultPassword } from /login.json or, after a password change, /settings.json
+    login(state, session) {
+      localStorage.setItem("hb-rf-eth-pw", session.token);
+      if (session.defaultPassword) {
+        localStorage.setItem("hb-rf-eth-default-pw", "1");
+      } else {
+        localStorage.removeItem("hb-rf-eth-default-pw");
+      }
+      state.token = session.token;
+      state.defaultPassword = !!session.defaultPassword;
       state.isLoggedIn = true;
     },
     logout(state) {
       state.isLoggedIn = false;
       localStorage.removeItem("hb-rf-eth-pw");
+      localStorage.removeItem("hb-rf-eth-default-pw");
       state.token = "";
+      state.defaultPassword = false;
     },
   },
   actions: {
+    // rejects with the number of seconds to wait before the next attempt
     tryLogin(context, password) {
       return new Promise((resolve, reject) => {
         Axios
@@ -47,15 +58,15 @@ const moduleLogin = {
           .then(
             response => {
               if (response.data.isAuthenticated) {
-                context.commit("login", response.data.token);
+                context.commit("login", response.data);
 
                 resolve();
               } else {
-                reject();
+                reject(response.data.retryAfter || 0);
               }
             },
-            () => {
-              reject();
+            error => {
+              reject((error.response && error.response.data && error.response.data.retryAfter) || 0);
             })
       });
     },
@@ -202,6 +213,10 @@ const moduleSettings = {
           .then(
             response => {
               context.commit("settings", response.data.settings);
+              // changing the password ends all sessions, this one gets a new token
+              if (response.data.token) {
+                context.commit("login/login", response.data, { root: true });
+              }
               if (response.data.restartRequired) {
                 context.commit("restartRequired", true);
               }

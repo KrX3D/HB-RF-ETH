@@ -77,6 +77,7 @@ static void copySetting(char *dest, const char *src, size_t size)
 }
 
 #define DEFAULT_UPDATE_REPO "alexreinert/HB-RF-ETH"
+#define DEFAULT_ADMIN_PASSWORD "admin"
 
 void Settings::load()
 {
@@ -95,7 +96,7 @@ void Settings::load()
   size_t adminPasswordLength = sizeof(_adminPassword);
   if (nvs_get_str(handle, "adminPassword", _adminPassword, &adminPasswordLength) != ESP_OK)
   {
-    strncpy(_adminPassword, "admin", sizeof(_adminPassword) - 1);
+    strncpy(_adminPassword, DEFAULT_ADMIN_PASSWORD, sizeof(_adminPassword) - 1);
   }
 
   size_t hostnameLength = sizeof(_hostname);
@@ -215,6 +216,11 @@ char *Settings::getAdminPassword()
 void Settings::setAdminPassword(const char *adminPassword)
 {
   copySetting(_adminPassword, adminPassword, sizeof(_adminPassword));
+}
+
+bool Settings::isDefaultAdminPassword()
+{
+  return strcmp(_adminPassword, DEFAULT_ADMIN_PASSWORD) == 0;
 }
 
 char *Settings::getHostname()
