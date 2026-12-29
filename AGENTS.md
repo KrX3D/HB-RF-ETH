@@ -1,6 +1,6 @@
 # HB-RF-ETH: agent guide
 
-ESP32 firmware (C++, ESP-IDF 4.3.2 through PlatformIO) with an embedded web UI (Vue 2, Rsbuild 2). It connects a Homematic radio module to a CCU over the network. This is a fork of [alexreinert/HB-RF-ETH](https://github.com/alexreinert/HB-RF-ETH).
+ESP32 firmware (C++, ESP-IDF 6.1.1 through PlatformIO) with an embedded web UI (Vue 2, Rsbuild 2). It connects a Homematic radio module to a CCU over the network. This is a fork of [alexreinert/HB-RF-ETH](https://github.com/alexreinert/HB-RF-ETH).
 
 Features, REST API, MQTT topics, LED codes and factory reset are in [README.md](README.md) (German). Update it in the same PR when you change one of them.
 
@@ -27,7 +27,7 @@ Then, from the repo root:
 ```sh
 (cd webui && NODE_ENV= npm ci --include=dev --ignore-scripts)   # NODE_ENV=production would skip the build tools
 pio run -e hb-rf-eth                           # builds the web UI, then the firmware
-test/host/run.sh                               # after pio run: uses cJSON from PlatformIO's ESP-IDF
+test/host/run.sh                               # after pio run: uses the cJSON that pio run downloads
 ```
 
 - Output: `.pio/build/hb-rf-eth/firmware_<version>.bin`. It must fit into a 1,900,544 byte OTA slot (`partitions.csv`).
@@ -62,7 +62,8 @@ To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comm
 | `src/networkwatchdog.cpp` | Optional restart when the network is gone |
 | `src/settings.cpp` | Settings in NVS and their defaults |
 | `webui/src/*.vue` | Pages, each with its own `de` and `en` texts |
-| `sdkconfig.hb-rf-eth` | ESP-IDF configuration (stack sizes, watchdogs, rollback) |
+| `sdkconfig.defaults` | ESP-IDF settings that differ from the defaults (stack sizes, watchdogs, rollback). `sdkconfig.hb-rf-eth` is generated from it and not committed |
+| `src/idf_component.yml`, `dependencies.lock` | Pinned components that are not part of ESP-IDF (MQTT, mDNS, cJSON, LAN8720 driver) |
 
 ## When you change something
 
@@ -73,7 +74,9 @@ To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comm
 - **New API route:** call `validate_auth` first. Only `/api/v1/status`, `/sysinfo.json` and `/login.json` work without a login.
 - **New MQTT command:** keep ignoring retained messages. A retained `restart` would restart the board forever.
 - **New service object in `app_main`:** it lives on the main task stack, for the whole runtime. That stack overflowed in 1.4.0 and is now 8192 bytes (`CONFIG_ESP_MAIN_TASK_STACK_SIZE`).
+- **ESP-IDF setting:** change `sdkconfig.defaults` and delete the generated `sdkconfig.hb-rf-eth`, otherwise the change is ignored.
+- **ESP-IDF update:** online updates never replace the bootloader. Test the update from the last release, including the rollback, with the bootloader of the old release. The Ethernet clock pin (GPIO 17) is set in `src/ethernet.cpp`; without it the board has no network.
 - **Large buffers:** heap is short while TLS and MQTT are active. A fixed 64 KB buffer failed on the board; `readAllGrowing` in `include/updatehelpers.h` starts small and grows.
 - **Embedded files:** the web UI files have fixed names (`index.html`, `main.js`, `main.css`, `favicon.ico`), listed in `build_webui.py`, `platformio.ini`, `src/CMakeLists.txt` and `src/webui.cpp`. A new file must be added to all four. Certificates in `certs/github_ca.pem` are listed in `platformio.ini` and `src/CMakeLists.txt`.
 - **Web UI libraries:** Bootstrap, Bootstrap-Vue and vue-i18n are pinned on purpose; Bootstrap 4.6.2 changes font sizes. The supported browsers are listed in `webui/rsbuild.config.mjs`.
-- **GitHub changes its certificate authority:** online updates fail until the new root is in `certs/github_ca.pem`. ESP-IDF 4.3.2 cannot use the certificate bundle in `esp_http_client`.
+- **GitHub changes its certificate authority:** online updates fail until the new root is in `certs/github_ca.pem`.

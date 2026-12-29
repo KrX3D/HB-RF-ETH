@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the host unit tests. Needs a C++ compiler and the ESP-IDF cJSON sources.
+# Runs the host unit tests. Needs a C++ compiler and cJSON, which "pio run" downloads.
 set -e
 cd "$(dirname "$0")"
 
@@ -9,8 +9,7 @@ c++ -std=gnu++17 -Wall -I../../include test_loginguard.cpp -o /tmp/test_logingua
 c++ -std=gnu++17 -Wall -I../../include test_hmframe.cpp ../../src/hmframe.cpp ../../src/streamparser.cpp -o /tmp/test_hmframe
 /tmp/test_hmframe
 
-IDF="${IDF_PATH:-$HOME/.platformio/packages/framework-espidf}"
-CJSON="$IDF/components/json/cJSON"
+CJSON="../../managed_components/espressif__cjson/cJSON"
 c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" test_updatehelpers.cpp "$CJSON/cJSON.c" -o /tmp/test_updatehelpers
 /tmp/test_updatehelpers release_upstream.json
 c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" test_settingshelpers.cpp "$CJSON/cJSON.c" -o /tmp/test_settingshelpers
@@ -31,7 +30,7 @@ c++ -std=gnu++17 -Wall $SAN -I../../include test_requestlimits.cpp ../../src/lin
 STUBS="$(mktemp -d)"
 trap 'rm -rf "$STUBS"' EXIT
 mkdir -p "$STUBS/lwip/priv" "$STUBS/freertos" "$STUBS/driver"
-for h in lwip/opt lwip/inet lwip/ip4_addr lwip/udp lwip/priv/tcpip_priv freertos/FreeRTOS freertos/task freertos/queue \
+for h in lwip/opt lwip/inet lwip/ip4_addr lwip/udp lwip/priv/tcpip_priv freertos/FreeRTOS freertos/task freertos/queue esp_timer \
     driver/uart driver/gpio driver/ledc esp_log; do
     : > "$STUBS/$h.h"
 done

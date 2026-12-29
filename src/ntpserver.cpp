@@ -72,7 +72,7 @@ void NtpServer::handlePacket(pbuf *pb, ip4_addr_t addr, uint16_t port)
     if (pb->len != sizeof(ntp_packet_t))
     {
         if (_logLimiter.allow(esp_timer_get_time()))
-            ESP_LOGE(TAG, "Ignoring packet with bad length %d (should be %d)", pb->len, sizeof(ntp_packet_t));
+            ESP_LOGE(TAG, "Ignoring packet with bad length %u (should be %u)", (unsigned)pb->len, (unsigned)sizeof(ntp_packet_t));
         return;
     }
 
@@ -150,16 +150,8 @@ bool NtpServer::_udpReceivePacket(pbuf *pb, const ip_addr_t *addr, uint16_t port
 
     e->pb = pb;
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wpointer-arith"
-
-    ip_hdr *iphdr = reinterpret_cast<ip_hdr *>(pb->payload - UDP_HLEN - IP_HLEN);
-    e->addr.addr = iphdr->src.addr;
-
-    udp_hdr *udphdr = reinterpret_cast<udp_hdr *>(pb->payload - UDP_HLEN);
-    e->port = ntohs(udphdr->src);
-
-#pragma GCC diagnostic pop
+    e->addr = *ip_2_ip4(addr);
+    e->port = port;
 
     // Never wait here: this is the lwIP thread, and the task that empties the queue needs it to send.
     // Waiting for a full queue would block both forever, and with them the whole network.

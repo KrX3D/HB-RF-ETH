@@ -48,7 +48,7 @@ static void formatMAC(uint32_t radioMAC, char *buf, size_t len)
     }
     else
     {
-        snprintf(buf, len, "0x%06X", radioMAC);
+        snprintf(buf, len, "0x%06lX", (unsigned long)radioMAC);
     }
 }
 

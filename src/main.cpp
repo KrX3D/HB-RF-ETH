@@ -21,7 +21,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_system.h"
-#include "esp_spi_flash.h"
 
 #include "pins.h"
 #include "led.h"
@@ -57,14 +56,13 @@ extern "C"
 
 void app_main()
 {
-    uart_config_t uart_config = {
-        .baud_rate = 115200,
-        .data_bits = UART_DATA_8_BITS,
-        .parity = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .rx_flow_ctrl_thresh = 0,
-        .source_clk = UART_SCLK_APB};
+    uart_config_t uart_config = {};
+    uart_config.baud_rate = 115200;
+    uart_config.data_bits = UART_DATA_8_BITS;
+    uart_config.parity = UART_PARITY_DISABLE;
+    uart_config.stop_bits = UART_STOP_BITS_1;
+    uart_config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uart_config.source_clk = UART_SCLK_APB;
     uart_param_config(UART_NUM_0, &uart_config);
     uart_set_pin(UART_NUM_0, GPIO_NUM_1, GPIO_NUM_3, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
@@ -152,8 +150,8 @@ void app_main()
 
         ESP_LOGI(TAG, "  Serial: %s", radioModuleDetector.getSerial());
         ESP_LOGI(TAG, "  SGTIN: %s", radioModuleDetector.getSGTIN());
-        ESP_LOGI(TAG, "  BidCos Radio MAC: 0x%06X", radioModuleDetector.getBidCosRadioMAC());
-        ESP_LOGI(TAG, "  HmIP Radio MAC: 0x%06X", radioModuleDetector.getHmIPRadioMAC());
+        ESP_LOGI(TAG, "  BidCos Radio MAC: 0x%06lX", (unsigned long)radioModuleDetector.getBidCosRadioMAC());
+        ESP_LOGI(TAG, "  HmIP Radio MAC: 0x%06lX", (unsigned long)radioModuleDetector.getHmIPRadioMAC());
 
         const uint8_t *firmwareVersion = radioModuleDetector.getFirmwareVersion();
         ESP_LOGI(TAG, "  Firmware Version: %d.%d.%d", *firmwareVersion, *(firmwareVersion + 1), *(firmwareVersion + 2));

@@ -18,6 +18,7 @@
  */
 
 #include "gps.h"
+#include "esp_timer.h"
 #include "pins.h"
 #include "esp_log.h"
 #include "string.h"
@@ -29,14 +30,13 @@ void gpsSerialQueueHandlerTask(void *parameter)
 
 GPS::GPS(Settings *settings, SystemClock *clk) : _settings(settings), _clk(clk)
 {
-    uart_config_t uart_config = {
-        .baud_rate = _settings->getGpsBaudrate(),
-        .data_bits = UART_DATA_8_BITS,
-        .parity = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .rx_flow_ctrl_thresh = 0,
-        .use_ref_tick = false};
+    uart_config_t uart_config = {};
+    uart_config.baud_rate = _settings->getGpsBaudrate();
+    uart_config.data_bits = UART_DATA_8_BITS;
+    uart_config.parity = UART_PARITY_DISABLE;
+    uart_config.stop_bits = UART_STOP_BITS_1;
+    uart_config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uart_config.source_clk = UART_SCLK_APB;
     uart_param_config(UART_NUM_2, &uart_config);
     uart_set_pin(UART_NUM_2, GPIO_NUM_0, DCF_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
@@ -46,7 +46,7 @@ GPS::GPS(Settings *settings, SystemClock *clk) : _settings(settings), _clk(clk)
 
 void GPS::start()
 {
-    uart_driver_install(UART_NUM_2, UART_FIFO_LEN * 2, 0, 20, &_uart_queue, 0);
+    uart_driver_install(UART_NUM_2, UART_HW_FIFO_LEN(UART_NUM_2) * 2, 0, 20, &_uart_queue, 0);
     xTaskCreate(gpsSerialQueueHandlerTask, "GPS_UART_QueueHandler", 4096, this, 15, &_tHandle);
 }
 
@@ -59,13 +59,13 @@ void GPS::stop()
 void GPS::_gpsSerialQueueHandler()
 {
     uart_event_t event;
-    uint8_t *buffer = (uint8_t *)malloc(UART_FIFO_LEN);
+    uint8_t *buffer = (uint8_t *)malloc(UART_HW_FIFO_LEN(UART_NUM_2));
 
     uart_flush_input(UART_NUM_2);
 
     for (;;)
     {
-        if (xQueueReceive(_uart_queue, (void *)&event, (portTickType)portMAX_DELAY))
+        if (xQueueReceive(_uart_queue, (void *)&event, portMAX_DELAY))
         {
             switch (event.type)
             {

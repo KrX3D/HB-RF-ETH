@@ -25,8 +25,6 @@ static int64_t esp_timer_get_time() { return now; }
 // --- lwIP ---
 struct ip4_addr_t { uint32_t addr; };
 struct ip_addr_t { union { ip4_addr_t ip4; } u_addr; uint8_t type; };
-struct ip_hdr { ip4_addr_t src; };
-struct udp_hdr { uint16_t src; };
 struct pbuf { pbuf *next; void *payload; uint16_t len; };
 struct udp_pcb {};
 struct tcpip_api_call_data {};
@@ -34,8 +32,7 @@ typedef int err_t;
 typedef uint16_t u16_t;
 typedef void (*udp_recv_fn)(void *, udp_pcb *, pbuf *, const ip_addr_t *, uint16_t);
 enum { IPADDR_TYPE_V4 = 0, PBUF_TRANSPORT, PBUF_RAM };
-#define UDP_HLEN 8
-#define IP_HLEN 20
+#define ip_2_ip4(ipaddr) (&(ipaddr)->u_addr.ip4)
 static const ip_addr_t anyAddress = {};
 #define IP4_ADDR_ANY (&anyAddress)
 
@@ -69,7 +66,7 @@ static err_t tcpip_api_call(err_t (*fn)(tcpip_api_call_data *), tcpip_api_call_d
 // --- FreeRTOS ---
 typedef void *QueueHandle_t;
 typedef void *TaskHandle_t;
-typedef uint32_t portTickType;
+typedef uint32_t TickType_t;
 enum { portTICK_PERIOD_MS = 1, portMAX_DELAY = 0x7fffffff, pdTRUE = 1, pdFALSE = 0, pdPASS = 1 };
 struct QueueEmpty {};
 static std::deque<void *> queue; // NULL: nothing received within the wait time
@@ -85,7 +82,7 @@ static int xQueueSend(QueueHandle_t, void *item, int wait)
     queue.push_back(*(void **)item);
     return pdPASS;
 }
-static int xQueueReceive(QueueHandle_t, void *item, portTickType)
+static int xQueueReceive(QueueHandle_t, void *item, TickType_t)
 {
     if (queue.empty())
         throw QueueEmpty(); // leaves the endless loop of the task
@@ -176,19 +173,21 @@ int main()
     int accepted = 0;
     for (int i = 0; i < 100; i++)
     {
-        // the listener reads the sender from the headers in front of the payload
-        unsigned char *memory = new unsigned char[IP_HLEN + UDP_HLEN + 4]();
-        pbuf pb = {NULL, memory + IP_HLEN + UDP_HLEN, 4};
+        unsigned char payload[4] = {};
+        pbuf pb = {NULL, payload, sizeof(payload)};
+        ip_addr_t sender = {};
+        sender.u_addr.ip4.addr = 0x0a00000b;
         size_t queued = queue.size();
-        bool taken = listener._udpReceivePacket(&pb, IP4_ADDR_ANY, 1);
+        bool taken = listener._udpReceivePacket(&pb, &sender, 40001);
         assert(taken == (queue.size() == queued + 1));
         if (taken)
         {
-            free(queue.back());
+            udp_event_t *event = (udp_event_t *)queue.back();
+            assert(event->pb == &pb && event->addr.addr == 0x0a00000b && event->port == 40001);
+            free(event);
             queue.back() = NULL;
             accepted++;
         }
-        delete[] memory;
     }
     assert(accepted == (int)QUEUE_LENGTH);
     queue.clear();

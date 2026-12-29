@@ -49,13 +49,12 @@ void ledSwitcherTask(void *parameter)
 
 void LED::start(Settings *settings)
 {
-    ledc_timer_config_t ledc_timer = {
-        .speed_mode = LEDC_HIGH_SPEED_MODE,
-        .duty_resolution = LEDC_TIMER_11_BIT,
-        .timer_num = LEDC_TIMER_0,
-        .freq_hz = 5000,
-        .clk_cfg = LEDC_AUTO_CLK,
-    };
+    ledc_timer_config_t ledc_timer = {};
+    ledc_timer.speed_mode = LEDC_HIGH_SPEED_MODE;
+    ledc_timer.duty_resolution = LEDC_TIMER_11_BIT;
+    ledc_timer.timer_num = LEDC_TIMER_0;
+    ledc_timer.freq_hz = 5000;
+    ledc_timer.clk_cfg = LEDC_AUTO_CLK;
 
     setBrightness(settings->getLEDBrightness());
 
@@ -94,15 +93,11 @@ void LED::stop()
 
 LED::LED(gpio_num_t pin)
 {
-    _channel_conf = {
-        .gpio_num = pin,
-        .speed_mode = LEDC_HIGH_SPEED_MODE,
-        .channel = LEDC_CHANNEL_MAX,
-        .intr_type = LEDC_INTR_DISABLE,
-        .timer_sel = LEDC_TIMER_0,
-        .duty = 0,
-        .hpoint = 0,
-    };
+    _channel_conf = {};
+    _channel_conf.gpio_num = pin;
+    _channel_conf.speed_mode = LEDC_HIGH_SPEED_MODE;
+    _channel_conf.channel = LEDC_CHANNEL_MAX;
+    _channel_conf.timer_sel = LEDC_TIMER_0;
 
     for (uint8_t i = 0; i < MAX_LED_COUNT; i++)
     {

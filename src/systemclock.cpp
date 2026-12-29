@@ -17,6 +17,7 @@
  *  
  */
 
+#include <time.h>
 #include "systemclock.h"
 #include <sys/time.h>
 #include "esp_log.h"

@@ -18,6 +18,7 @@
  */
 
 #include "settings.h"
+#include "esp_mac.h"
 #include <ctype.h>
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -28,7 +29,6 @@ Settings::Settings()
   load();
 }
 
-static const char *TAG = "Settings";
 static const char *NVS_NAMESPACE = "HB-RF-ETH";
 
 #define GET_IP_ADDR(handle, name, var, defaultValue)  \
@@ -37,10 +37,10 @@ static const char *NVS_NAMESPACE = "HB-RF-ETH";
     var.addr = defaultValue;                          \
   }
 
-#define GET_INT(handle, name, var, defaultValue) \
-  if (nvs_get_i32(handle, name, &var) != ESP_OK) \
-  {                                              \
-    var = defaultValue;                          \
+#define GET_INT(handle, name, var, defaultValue)                      \
+  {                                                                   \
+    int32_t __value;                                                  \
+    var = nvs_get_i32(handle, name, &__value) == ESP_OK ? (int)__value : (int)(defaultValue); \
   }
 
 #define GET_BOOL(handle, name, var, defaultValue)          \

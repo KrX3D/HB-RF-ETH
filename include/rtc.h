@@ -21,14 +21,14 @@
 
 #include <stdint.h>
 #include <sys/time.h>
-#include "driver/i2c.h"
+#include "driver/i2c_master.h"
 #include "pins.h"
 
 class Rtc
 {
 protected:
     Rtc(uint8_t address, uint8_t reg_start);
-    i2c_port_t _i2c_port;
+    i2c_master_dev_handle_t _device = NULL;
     const uint8_t _address;
     const uint8_t _reg_start;
 

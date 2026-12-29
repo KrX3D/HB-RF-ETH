@@ -24,7 +24,6 @@
 #include "lwip/udp.h"
 #include "lwip/priv/tcpip_priv.h"
 #include <atomic>
-#define _Atomic(X) std::atomic<X>
 #include "radiomoduleconnector.h"
 #include "rawuartprotocol.h"
 #include "loglimiter.h"
