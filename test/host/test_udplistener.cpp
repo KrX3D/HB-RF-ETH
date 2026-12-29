@@ -16,7 +16,7 @@
 typedef std::vector<unsigned char> bytes;
 
 // --- ESP-IDF ---
-#define ESP_LOGE(tag, ...) ((void)(tag))
+#define ESP_LOGE(tag, ...) ((void)(tag), (void)snprintf(NULL, 0, __VA_ARGS__))
 typedef int gpio_num_t;
 typedef int ledc_channel_config_t;
 static int64_t now = 100000000;
