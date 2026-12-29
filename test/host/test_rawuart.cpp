@@ -182,8 +182,11 @@ static void testReconnectAfterBoardRestart()
     b.connect();
     assert(!b.connection.isCcuRestartRequired());
 
-    // a wrong identifier does not break a running connection
-    assert(b.receive({0, 1, 2, 77}, OTHER) == RAW_UART_RECONNECT_REJECTED);
+    // another address can neither break a running connection nor report a needed CCU restart
+    assert(b.receive({0, 1, 2, 77}, OTHER) == RAW_UART_WRONG_SENDER);
+    assert(!b.connection.isCcuRestartRequired());
+    // a wrong identifier of the CCU itself does not break it either
+    assert(b.receive({0, 1, 2, 77}) == RAW_UART_RECONNECT_REJECTED);
     assert(b.connection.remoteAddress() == CCU && b.forwardsRadioFrames());
 
     assert(b.receive({0, 1, 1}) == RAW_UART_OK); // version 1 clears it too
@@ -307,6 +310,31 @@ static void testFrames()
     assert(b.toCcu.empty());
 }
 
+static void testConnectFromOtherAddress()
+{
+    Board b;
+    unsigned char id = b.connect();
+    b.toCcu.clear();
+
+    // nobody else can take over a live connection, with a new session or with the identifier
+    assert(b.receive({0, 1, 2, 0}, OTHER) == RAW_UART_WRONG_SENDER);
+    assert(b.receive({0, 1, 2, id}, OTHER) == RAW_UART_WRONG_SENDER);
+    assert(b.receive({0, 1, 1}, OTHER) == RAW_UART_WRONG_SENDER);
+    assert(b.connection.remoteAddress() == CCU && b.toCcu.empty() && b.forwardsRadioFrames());
+
+    // these attempts do not keep a dead connection alive
+    b.now += 5 * SEC;
+    b.receive({0, 1, 2, 0}, OTHER);
+    b.now += 1;
+    assert(b.connection.tick(b.now));
+    assert(b.receive({0, 1, 2, 0}, OTHER) == RAW_UART_OK);
+    assert(b.connection.remoteAddress() == OTHER);
+
+    // a restarted CCU software comes from the same address with another port
+    assert(b.receive({0, 1, 2, 0}, OTHER, PORT + 1) == RAW_UART_OK);
+    assert(b.connection.remotePort() == PORT + 1);
+}
+
 int main()
 {
     testPacketFormat();
@@ -318,6 +346,7 @@ int main()
     testInvalidPackets();
     testCommands();
     testFrames();
+    testConnectFromOtherAddress();
     printf("CCU connection tests passed\n");
     return 0;
 }

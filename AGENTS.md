@@ -34,13 +34,13 @@ test/host/run.sh                               # after pio run: uses cJSON from 
 - `build_webui.py` builds the web UI, checks that `webui/dist` holds exactly the expected files and compresses them. It stops the firmware build if `npm` or a file is missing.
 - `(cd webui && npm run check)` opens the built pages in headless Chrome and fails on a blank page. A green bundle proves nothing: a missing `process.env.BUILD` in `rsbuild.config.mjs` builds fine and shows an empty page. Set `CHROME` if the browser is not found.
 - **A local build carries the version from `version.txt`, not the next release version.** Flashed on a board, it can look older than the installed release, and the board then offers that release as an update. The PR build from CI has the right version.
-- The host tests cover only `include/updatehelpers.h` (version compare, release JSON, buffer growth). Nothing tests the CCU connection, the radio module, MQTT or the web UI.
+- The host tests cover the helpers in `include/`, the CCU connection and the radio frames. MQTT, the HTTP handlers and the web UI logic have no tests.
 
 To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comment and upload it in the web UI under *Firmware*. Serial log: 115200 baud.
 
 ## Releases
 
-`.github/workflows/build.yml` runs on every push and PR. On `master` it also publishes the GitHub release with `firmware_*.bin`, which is the file the online update installs.
+`.github/workflows/build.yml` runs on every push and PR. The build job runs third-party code and has read access only; the separate `comment` and `release` jobs write. Keep actions pinned to a commit. On `master` it also publishes the GitHub release with `firmware_*.bin`, which is the file the online update installs.
 
 - The version comes from `.github/scripts/next-version.sh`: `version.txt` if it is higher than the newest `v*` tag, otherwise the newest tag with patch + 1. Run the script to see the next version (`git fetch --tags` first).
 - Patch release: leave `version.txt` alone. It is normal that it is behind the newest tag.
@@ -68,6 +68,8 @@ To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comm
 
 - **New setting:** load, save and default in `src/settings.cpp`, both `/settings.json` handlers in `src/webui.cpp`, and the form in `webui/src/settings.vue`. NVS keys have at most 15 characters.
 - **Web UI text:** add it to both `de` and `en` in the same `.vue` file.
+- **Request bodies:** parse JSON with `parse_request_json`, never `cJSON_Parse` directly. cJSON is recursive, and a body of nested brackets overflows the stack of the HTTP server.
+- **lwIP callbacks** (`udp_recv`): never wait in them, e.g. use `xQueueSend` with 0 ticks. The tasks need the same thread to send, so waiting blocks the whole network. Log errors that anybody in the network can cause through `LogLimiter`.
 - **New API route:** call `validate_auth` first. Only `/api/v1/status`, `/sysinfo.json` and `/login.json` work without a login.
 - **New MQTT command:** keep ignoring retained messages. A retained `restart` would restart the board forever.
 - **New service object in `app_main`:** it lives on the main task stack, for the whole runtime. That stack overflowed in 1.4.0 and is now 8192 bytes (`CONFIG_ESP_MAIN_TASK_STACK_SIZE`).

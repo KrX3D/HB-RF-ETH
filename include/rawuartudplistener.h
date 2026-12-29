@@ -27,12 +27,14 @@
 #define _Atomic(X) std::atomic<X>
 #include "radiomoduleconnector.h"
 #include "rawuartprotocol.h"
+#include "loglimiter.h"
 
 class RawUartUdpListener : FrameHandler, RawUartActions
 {
 private:
     RadioModuleConnector *_radioModuleConnector;
     RawUartConnection _connection;
+    LogLimiter _logLimiter;
     udp_pcb *_pcb;
     QueueHandle_t _udp_queue;
     TaskHandle_t _tHandle = NULL;

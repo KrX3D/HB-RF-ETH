@@ -74,7 +74,14 @@ void RawUartUdpListener::handlePacket(pbuf *pb, ip4_addr_t addr, uint16_t port)
     size_t length = pb->len;
     unsigned char *data = (unsigned char *)(pb->payload);
 
-    switch (_connection.handlePacket(data, length, addr.addr, port, esp_timer_get_time()))
+    int64_t now = esp_timer_get_time();
+    raw_uart_result_t result = _connection.handlePacket(data, length, addr.addr, port, now);
+
+    // RAW_UART_RECONNECT_REJECTED is already limited by the connection
+    if (result != RAW_UART_OK && result != RAW_UART_RECONNECT_REJECTED && !_logLimiter.allow(now))
+        return;
+
+    switch (result)
     {
     case RAW_UART_OK:
     case RAW_UART_RECONNECT_REJECTED_AGAIN:
@@ -214,7 +221,9 @@ bool RawUartUdpListener::_udpReceivePacket(pbuf *pb, const ip_addr_t *addr, uint
 
     #pragma GCC diagnostic pop
 
-    if (xQueueSend(_udp_queue, &e, portMAX_DELAY) != pdPASS)
+    // Never wait here: this is the lwIP thread, and the task that empties the queue needs it to send.
+    // Waiting for a full queue would block both forever, and with them the whole network.
+    if (xQueueSend(_udp_queue, &e, 0) != pdPASS)
     {
         free((void *)(e));
         return false;

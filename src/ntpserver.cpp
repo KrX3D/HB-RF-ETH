@@ -20,6 +20,7 @@
 #include "ntpserver.h"
 #include <string.h>
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "udphelper.h"
 
 static const char *TAG = "NtpServer";
@@ -63,13 +64,15 @@ void NtpServer::handlePacket(pbuf *pb, ip4_addr_t addr, uint16_t port)
     struct timeval lastSync = _clk->getLastSyncTime();
     if (lastSync.tv_sec < 1577836800l) // 2020-01-01 00:00:00 GMT
     {
-        ESP_LOGE(TAG, "Ignoring ntp request because local time is not set");
+        if (_logLimiter.allow(esp_timer_get_time()))
+            ESP_LOGE(TAG, "Ignoring ntp request because local time is not set");
         return;
     }
 
     if (pb->len != sizeof(ntp_packet_t))
     {
-        ESP_LOGE(TAG, "Ignoring packet with bad length %d (should be %d)", pb->len, sizeof(ntp_packet_t));
+        if (_logLimiter.allow(esp_timer_get_time()))
+            ESP_LOGE(TAG, "Ignoring packet with bad length %d (should be %d)", pb->len, sizeof(ntp_packet_t));
         return;
     }
 
@@ -158,7 +161,9 @@ bool NtpServer::_udpReceivePacket(pbuf *pb, const ip_addr_t *addr, uint16_t port
 
 #pragma GCC diagnostic pop
 
-    if (xQueueSend(_udp_queue, &e, portMAX_DELAY) != pdPASS)
+    // Never wait here: this is the lwIP thread, and the task that empties the queue needs it to send.
+    // Waiting for a full queue would block both forever, and with them the whole network.
+    if (xQueueSend(_udp_queue, &e, 0) != pdPASS)
     {
         free((void *)(e));
         return false;

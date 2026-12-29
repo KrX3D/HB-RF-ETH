@@ -160,6 +160,11 @@ public:
         if (((data[length - 2] << 8) | data[length - 1]) != HMFrame::crc(data, length - 2))
             return RAW_UART_BAD_CRC;
 
+        // The protocol has no authentication, so at least a live connection cannot be taken over from
+        // another address. A CCU that moved to a new address can connect after the timeout.
+        if (_remotePort != 0 && address != _remoteAddress)
+            return RAW_UART_WRONG_SENDER;
+
         _lastReceivedKeepAlive = now;
 
         switch (data[0])

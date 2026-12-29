@@ -20,7 +20,7 @@
 #include "linereader.h"
 #include <stdint.h>
 
-LineReader::LineReader(std::function<void(unsigned char *buffer, uint16_t len)> processor) : _processor(processor), _buffer_pos(0)
+LineReader::LineReader(std::function<void(unsigned char *buffer, uint16_t len)> processor) : _processor(processor), _buffer_pos(0), _isTooLong(false)
 {
 }
 
@@ -32,13 +32,19 @@ void LineReader::Append(unsigned char chr)
         return;
 
     case '\n':
-        _buffer[_buffer_pos++] = 0;
-        _processor(_buffer, _buffer_pos);
-        _buffer_pos = 0;
+        if (!_isTooLong)
+        {
+            _buffer[_buffer_pos++] = 0;
+            _processor(_buffer, _buffer_pos);
+        }
+        Flush();
         break;
 
     default:
-        _buffer[_buffer_pos++] = chr;
+        if (_buffer_pos < sizeof(_buffer) - 1) // one byte is needed for the end marker
+            _buffer[_buffer_pos++] = chr;
+        else
+            _isTooLong = true;
         break;
     }
 }
@@ -55,4 +61,5 @@ void LineReader::Append(unsigned char *buffer, uint16_t len)
 void LineReader::Flush()
 {
     _buffer_pos = 0;
+    _isTooLong = false;
 }

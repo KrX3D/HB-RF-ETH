@@ -24,6 +24,8 @@ c++ -std=gnu++17 -Wall $SAN -I../../include test_uploadhelpers.cpp -o /tmp/test_
 /tmp/test_uploadhelpers
 c++ -std=gnu++17 -Wall $SAN -I../../include test_radioframes.cpp ../../src/hmframe.cpp ../../src/streamparser.cpp -o /tmp/test_radioframes
 /tmp/test_radioframes
+c++ -std=gnu++17 -Wall $SAN -I../../include test_requestlimits.cpp ../../src/linereader.cpp -o /tmp/test_requestlimits
+/tmp/test_requestlimits
 
 # The listener includes ESP-IDF headers. The test defines what it needs, so they can be empty.
 STUBS="$(mktemp -d)"

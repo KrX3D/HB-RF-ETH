@@ -70,12 +70,21 @@ static err_t tcpip_api_call(err_t (*fn)(tcpip_api_call_data *), tcpip_api_call_d
 typedef void *QueueHandle_t;
 typedef void *TaskHandle_t;
 typedef uint32_t portTickType;
-enum { portTICK_PERIOD_MS = 1, portMAX_DELAY = 0, pdTRUE = 1, pdFALSE = 0, pdPASS = 1 };
+enum { portTICK_PERIOD_MS = 1, portMAX_DELAY = 0x7fffffff, pdTRUE = 1, pdFALSE = 0, pdPASS = 1 };
 struct QueueEmpty {};
 static std::deque<void *> queue; // NULL: nothing received within the wait time
 
 static QueueHandle_t xQueueCreate(int, int) { return NULL; }
-static int xQueueSend(QueueHandle_t, void *item, int) { queue.push_back(*(void **)item); return pdPASS; }
+static const size_t QUEUE_LENGTH = 32;
+static int xQueueSend(QueueHandle_t, void *item, int wait)
+{
+    // Called by the lwIP thread. The reader of the queue needs that thread to send, so waiting would block both forever.
+    assert(wait == 0);
+    if (queue.size() >= QUEUE_LENGTH)
+        return pdFALSE;
+    queue.push_back(*(void **)item);
+    return pdPASS;
+}
 static int xQueueReceive(QueueHandle_t, void *item, portTickType)
 {
     if (queue.empty())
@@ -162,6 +171,27 @@ int main()
     receive(listener, {0, 3, 2, identifier});
     assert(radioFrame(listener) == 1);
     assert(openBuffers == 0);
+
+    // A burst of packets is dropped when the queue is full, it neither waits nor leaks
+    int accepted = 0;
+    for (int i = 0; i < 100; i++)
+    {
+        // the listener reads the sender from the headers in front of the payload
+        unsigned char *memory = new unsigned char[IP_HLEN + UDP_HLEN + 4]();
+        pbuf pb = {NULL, memory + IP_HLEN + UDP_HLEN, 4};
+        size_t queued = queue.size();
+        bool taken = listener._udpReceivePacket(&pb, IP4_ADDR_ANY, 1);
+        assert(taken == (queue.size() == queued + 1));
+        if (taken)
+        {
+            free(queue.back());
+            queue.back() = NULL;
+            accepted++;
+        }
+        delete[] memory;
+    }
+    assert(accepted == (int)QUEUE_LENGTH);
+    queue.clear();
 
     printf("CCU packet buffer tests passed\n");
     return 0;

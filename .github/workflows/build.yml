@@ -11,24 +11,31 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
+permissions: {}
+
+# The build runs code from npm, pip and PlatformIO, so it gets no write access.
+# Only the small jobs below, which run nothing from there, may comment or publish.
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      firmware-url: ${{ steps.firmware.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # tags are needed to compute the next version
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: webui/package-lock.json
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
 
@@ -37,7 +44,7 @@ jobs:
         working-directory: webui
 
       - name: Install PlatformIO
-        run: pip install platformio
+        run: pip install platformio==6.1.19
 
       - name: Check tag matches version.txt
         if: startsWith(github.ref, 'refs/tags/v')
@@ -70,14 +77,14 @@ jobs:
       # the board's web UI (Firmware > upload)
       - name: Upload firmware .bin
         id: firmware
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: .pio/build/hb-rf-eth/firmware_*.bin
           archive: false
           if-no-files-found: error
 
       # All images incl. bootloader and partition table, for flashing via serial
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firmware-all
           path: .pio/build/hb-rf-eth/*.bin
@@ -88,17 +95,24 @@ jobs:
         run: |
           echo "Firmware: [$(basename .pio/build/hb-rf-eth/firmware_*.bin)]($URL) (commit ${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"
 
-      # One comment per PR, updated on every push, with the link to the .bin
+  # One comment per PR, updated on every push, with the link to the .bin
+  comment:
+    needs: build
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
       - name: Comment firmware link on PR
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          URL: ${{ steps.firmware.outputs.artifact-url }}
+          URL: ${{ needs.build.outputs.firmware-url }}
+          VERSION: ${{ needs.build.outputs.version }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           marker='<!-- firmware-build -->'
-          file=$(basename .pio/build/hb-rf-eth/firmware_*.bin)
+          file="firmware_$(printf '%s' "$VERSION" | tr . _).bin"
           body=$(printf '%s\n**Test firmware:** [%s](%s) (commit %s)\n\nInstall via the board web UI: Firmware > Firmware Datei > Hochladen. Download needs a GitHub login; the link expires after 90 days.' "$marker" "$file" "$URL" "${SHA::7}")
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1)
           if [ -n "$id" ]; then
@@ -107,20 +121,26 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
           fi
 
-      # The firmware's online update reads the latest release of the configured
-      # repository and installs its firmware_*.bin
-      - name: Publish release (manual tag)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  # The firmware's online update reads the latest release of the configured
+  # repository and installs its firmware_*.bin
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          files: .pio/build/hb-rf-eth/firmware_*.bin
-          generate_release_notes: true
+          name: firmware-all
+          path: firmware
 
-      - name: Publish release (merge to master)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.version.outputs.version }}
-          target_commitish: ${{ github.sha }}
-          files: .pio/build/hb-rf-eth/firmware_*.bin
-          generate_release_notes: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # empty for a manually pushed tag
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="${VERSION:+v$VERSION}"
+          gh release create "${tag:-$GITHUB_REF_NAME}" firmware/firmware_*.bin \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
