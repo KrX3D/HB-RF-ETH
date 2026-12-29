@@ -53,9 +53,9 @@ static const char *TAG = "WebUI";
         .user_ctx = NULL};
 
 EMBED_HANDLER("/*", index_html_gz, "text/html")
-EMBED_HANDLER("/main.1e43358e.js", main_1e43358e_js_gz, "application/javascript")
-EMBED_HANDLER("/main.1e43358e.css", main_1e43358e_css_gz, "text/css")
-EMBED_HANDLER("/favicon.26242483.ico", favicon_26242483_ico_gz, "image/x-icon")
+EMBED_HANDLER("/main.js", main_js_gz, "application/javascript")
+EMBED_HANDLER("/main.css", main_css_gz, "text/css")
+EMBED_HANDLER("/favicon.ico", favicon_ico_gz, "image/x-icon")
 
 static Settings *_settings;
 static LED *_statusLED;
@@ -813,9 +813,9 @@ void WebUI::start()
         httpd_register_uri_handler(_httpd_handle, &post_update_check_handler);
         httpd_register_uri_handler(_httpd_handle, &post_update_install_handler);
 
-        httpd_register_uri_handler(_httpd_handle, &main_1e43358e_js_gz_handler);
-        httpd_register_uri_handler(_httpd_handle, &main_1e43358e_css_gz_handler);
-        httpd_register_uri_handler(_httpd_handle, &favicon_26242483_ico_gz_handler);
+        httpd_register_uri_handler(_httpd_handle, &main_js_gz_handler);
+        httpd_register_uri_handler(_httpd_handle, &main_css_gz_handler);
+        httpd_register_uri_handler(_httpd_handle, &favicon_ico_gz_handler);
         httpd_register_uri_handler(_httpd_handle, &index_html_gz_handler);
     }
 }

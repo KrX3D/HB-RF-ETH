@@ -132,10 +132,10 @@ export default {
           website: "https://github.com/axios/axios"
         },
         {
-          name: "Parcel",
-          copyright: "Copyright (c) 2017-present, Devon Govett",
+          name: "Rsbuild",
+          copyright: "Copyright (c) 2023-present Bytedance, Inc. and its affiliates.",
           license: "MIT",
-          website: "https://parceljs.org/"
+          website: "https://rsbuild.rs/"
         },
         {
           name: "Espressif IoT Development Framework",
