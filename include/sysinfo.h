@@ -19,6 +19,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 typedef enum
 {
     BOARD_TYPE_REV_1_8_PUB = 0,
@@ -34,6 +36,9 @@ public:
     SysInfo();
     double getCpuUsage();
     double getMemoryUsage();
+    // Lowest free heap since boot and largest block that can be allocated now, in bytes
+    uint32_t getMinFreeHeap();
+    uint32_t getLargestFreeBlock();
     const char* getCurrentVersion();
     const char *getSerialNumber();
     board_type_t getBoardType();

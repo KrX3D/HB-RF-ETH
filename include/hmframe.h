@@ -27,6 +27,10 @@ public:
     static bool TryParse(unsigned char *buffer, uint16_t len, HMFrame *frame);
     static uint16_t crc(unsigned char *buffer, uint16_t len);
 
+    // Checks the CRC of a complete frame. escaped: the frame still contains the
+    // 0xfc escape sequences, as the stream parser delivers it with decodeEscaped off
+    static bool hasValidCrc(const unsigned char *buffer, uint16_t len, bool escaped);
+
     HMFrame();
     uint8_t counter;
     uint8_t destination;

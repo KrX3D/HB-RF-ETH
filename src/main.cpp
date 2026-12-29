@@ -171,7 +171,7 @@ void app_main()
     UpdateCheck updateCheck(&settings, &sysInfo, &statusLED);
     updateCheck.start();
 
-    DeviceStatus deviceStatus(&settings, &sysInfo, &updateCheck, &ethernet, &rawUartUdpLister, &radioModuleDetector);
+    DeviceStatus deviceStatus(&settings, &sysInfo, &updateCheck, &ethernet, &rawUartUdpLister, &radioModuleConnector, &radioModuleDetector);
 
     WebUI webUI(&settings, &statusLED, &sysInfo, &updateCheck, &ethernet, &rawUartUdpLister, &radioModuleConnector, &radioModuleDetector, &deviceStatus);
     webUI.start();

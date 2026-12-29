@@ -6,6 +6,9 @@ cd "$(dirname "$0")"
 c++ -std=gnu++17 -Wall -I../../include test_loginguard.cpp -o /tmp/test_loginguard
 /tmp/test_loginguard
 
+c++ -std=gnu++17 -Wall -I../../include test_hmframe.cpp ../../src/hmframe.cpp ../../src/streamparser.cpp -o /tmp/test_hmframe
+/tmp/test_hmframe
+
 IDF="${IDF_PATH:-$HOME/.platformio/packages/framework-espidf}"
 CJSON="$IDF/components/json/cJSON"
 c++ -std=gnu++17 -Wall -I../../include -I"$CJSON" test_updatehelpers.cpp "$CJSON/cJSON.c" -o /tmp/test_updatehelpers

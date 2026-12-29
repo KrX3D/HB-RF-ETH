@@ -25,6 +25,7 @@
 #include "driver/gpio.h"
 #include "pins.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 
 static const char *TAG = "RadioModuleConnector";
 
@@ -148,4 +149,35 @@ void RadioModuleConnector::_handleFrame(unsigned char *buffer, uint16_t len)
     {
         frameHandler->handleFrame(buffer, len);
     }
+
+    // Only count here, frames with an invalid CRC are forwarded nevertheless
+    if (HMFrame::hasValidCrc(buffer, len, !_streamParser->getDecodeEscaped()))
+    {
+        atomic_store(&_lastFrameTime, (uint32_t)(esp_timer_get_time() / 1000000LL));
+        atomic_fetch_add(&_frameCount, 1u);
+    }
+    else
+    {
+        atomic_fetch_add(&_crcErrorCount, 1u);
+    }
+}
+
+uint32_t RadioModuleConnector::getFrameCount()
+{
+    return atomic_load(&_frameCount);
+}
+
+uint32_t RadioModuleConnector::getCrcErrorCount()
+{
+    return atomic_load(&_crcErrorCount);
+}
+
+int32_t RadioModuleConnector::getLastFrameAge()
+{
+    if (atomic_load(&_frameCount) == 0)
+        return -1;
+
+    // read the frame time first, so that it can not be newer than now
+    uint32_t lastFrameTime = atomic_load(&_lastFrameTime);
+    return (uint32_t)(esp_timer_get_time() / 1000000LL) - lastFrameTime;
 }
