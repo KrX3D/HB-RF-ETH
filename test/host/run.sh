@@ -24,3 +24,14 @@ c++ -std=gnu++17 -Wall $SAN -I../../include test_uploadhelpers.cpp -o /tmp/test_
 /tmp/test_uploadhelpers
 c++ -std=gnu++17 -Wall $SAN -I../../include test_radioframes.cpp ../../src/hmframe.cpp ../../src/streamparser.cpp -o /tmp/test_radioframes
 /tmp/test_radioframes
+
+# The listener includes ESP-IDF headers. The test defines what it needs, so they can be empty.
+STUBS="$(mktemp -d)"
+trap 'rm -rf "$STUBS"' EXIT
+mkdir -p "$STUBS/lwip/priv" "$STUBS/freertos" "$STUBS/driver"
+for h in lwip/opt lwip/inet lwip/ip4_addr lwip/udp lwip/priv/tcpip_priv freertos/FreeRTOS freertos/task freertos/queue \
+    driver/uart driver/gpio driver/ledc esp_log; do
+    : > "$STUBS/$h.h"
+done
+c++ -std=gnu++17 -Wall -Wno-sign-compare -Wno-format $SAN -I"$STUBS" -I../../include test_udplistener.cpp ../../src/hmframe.cpp -o /tmp/test_udplistener
+/tmp/test_udplistener

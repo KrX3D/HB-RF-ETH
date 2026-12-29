@@ -127,15 +127,15 @@ void RawUartUdpListener::sendMessage(unsigned char command, unsigned char *buffe
     uint16_t port = _connection.remotePort();
     uint32_t address = _connection.remoteAddress();
 
+    if (!port)
+        return;
+
     pbuf *pb = pbuf_alloc(PBUF_TRANSPORT, len + RAW_UART_OVERHEAD, PBUF_RAM);
     unsigned char *sendBuffer = (unsigned char *)pb->payload;
 
     ip_addr_t addr;
     addr.type = IPADDR_TYPE_V4;
     addr.u_addr.ip4.addr = address;
-
-    if (!port)
-        return;
 
     _connection.buildPacket(sendBuffer, command, buffer, len);
 
