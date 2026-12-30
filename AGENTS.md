@@ -10,6 +10,7 @@ Hardware test status, decisions and known issues are on the maintainer's knowled
 
 - **Every merge to `master` publishes a release**, also for a docs-only change. Boards that use this repo as update source are then offered it, and install it themselves if automatic updates are on. See [Releases](#releases).
 - Branch from an up-to-date `origin/master` and open the PR against `KrX3D/HB-RF-ETH`, never against upstream unless asked.
+- `master` only takes PRs with a green `build` check, see [GitHub settings](#github-settings).
 - This repo is public. Do not commit local IP addresses, serial numbers or passwords.
 - A green build does not prove that the firmware boots: 1.4.0 built fine and crashed on every start. Say in the PR what ran on a real board, what ran in an emulator and what was only built.
 - Do not commit build output (`.pio/`, `webui/dist/`, `webui/node_modules/`).
@@ -38,6 +39,8 @@ test/host/run.sh                               # after pio run: uses the cJSON t
 
 To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comment and upload it in the web UI under *Firmware*. Serial log: 115200 baud.
 
+To run the firmware without a board, use the ESP32 emulator: [test/emulator/README.md](test/emulator/README.md).
+
 ## Releases
 
 `.github/workflows/build.yml` runs on every push and PR. The build job runs third-party code and has read access only; the separate `comment` and `release` jobs write. Keep actions pinned to a commit. On `master` it also publishes the GitHub release with `firmware_*.bin`, which is the file the online update installs.
@@ -46,6 +49,17 @@ To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comm
 - Patch release: leave `version.txt` alone. It is normal that it is behind the newest tag.
 - Minor or major release: set `version.txt` in the PR, **without a trailing newline** (`printf '%s' 1.5.0 > version.txt`). The newline would end up in the firmware file name.
 - A `v*` tag pushed by hand also publishes, but only if it matches `version.txt`.
+- To withdraw a bad release, delete the release and leave the tag. Boards read `releases/latest`, so they are no longer offered it. Boards that already installed it stay on it.
+
+## GitHub settings
+
+These are set in the repo settings, not in a file:
+
+- **Ruleset "Protect master":** changes need a PR and a green `build` check, no approval. No force push, no deletion. It applies to the owner too. If you rename the `build` job, change the ruleset as well, or no PR can be merged.
+- **Ruleset "Protect release tags":** existing `v*` tags cannot be moved or deleted. New ones can be created, which the `release` job needs.
+- **Dependabot** alerts and security PRs are on, and so is private vulnerability reporting ([SECURITY.md](SECURITY.md)).
+
+**Dependabot PRs for the web UI:** do not merge `vue` 3 or `vue-i18n` 9 and later on their own. Bootstrap-Vue 2, Vuelidate 0.7, vue-router 3, Vuex 3 and the Rsbuild plugin all need Vue 2, so everything has to move together. Both single updates fail the build (#23, #24).
 
 ## Where things are
 

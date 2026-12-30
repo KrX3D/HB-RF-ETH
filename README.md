@@ -1,6 +1,6 @@
 # HB-RF-ETH Firmware
 
-> **Hinweis:** Dieses Repository ist ein Fork von (https://github.com/alexreinert/HB-RF-ETH)), ursprünglich entwickelt von Alexander Reinert. Die Urheberschaft des ursprünglichen Projekts liegt vollständig beim Originalautor.
+> **Hinweis:** Dieses Repository ist ein Fork von [alexreinert/HB-RF-ETH](https://github.com/alexreinert/HB-RF-ETH), ursprünglich entwickelt von Alexander Reinert. Die Urheberschaft des ursprünglichen Projekts liegt vollständig beim Originalautor.
 > 
 > **Zweck dieses Forks:** Erweiterung der Firmware um eine API und MQTT zur Überwachung des Verbindungszustandes zwischen OpenCCU und der HB-RF-ETH, Neustart per WebUI/MQTT, Erkennung "CCU muss neu gestartet werden", Netzwerk-Watchdog und Online-Updates aus einem GitHub Repository.
 > 
@@ -9,7 +9,7 @@
 Meine (Alexander Reinert) Entwicklungen im Homematic Umfeld sind sehr kostenintensiv, z.B. werden viele verschiedene Testgeräte oder auch diverse Prototypen von Platinen benötigt. Allerdings erhält meine Projekt keine Unterstützung durch kommerzielle Anbieter. Ich freue mich daher durch eine Unterstützung mit einer Spende via [Ko-fi](https://ko-fi.com/alexreinert), [PayPal](https://www.paypal.com/donate/?cmd=_s-xclick&hosted_button_id=4PW43VJ2DZ7R2) oder durch eine Aufmerksamkeit auf meinem [Amazon Wunschzettel](https://www.amazon.de/gp/registry/wishlist/3NNUQIQO20AAP/ref=nav_wishlist_lists_1).
 
 ### Worum es geht
-Dieses Repository enhält die Firmware für die HB-RF-ETH Platine, welches es ermöglicht, ein Homematic Funkmodul HM-MOD-RPI-PCB oder RPI-RF-MOD per Netzwerk an eine debmatic oder piVCCU3 Installation anzubinden.
+Dieses Repository enthält die Firmware für die HB-RF-ETH Platine, welche es ermöglicht, ein Homematic Funkmodul HM-MOD-RPI-PCB oder RPI-RF-MOD per Netzwerk an eine debmatic oder piVCCU3 Installation anzubinden.
 
 Hierbei gilt, dass bei einer debmatic oder piVCCU3 Installation immer nur ein Funkmodul angebunden werden kann, egal ob die Anbindung direkt per GPIO Leiste, USB mittels HB-RF-USB(-2) Platine oder per HB-RF-ETH Platine erfolgt.
 
@@ -30,19 +30,30 @@ Hierbei gilt, dass bei einer debmatic oder piVCCU3 Installation immer nur ein Fu
     * Pin 2: TX
     * Pin 3: Gnd
 * MDNS Server um Platine im Netzwerk bekannt zu machen
-* Netzwerkeinsellungen per DHCP oder statisch konfigurierbar
+* Netzwerkeinstellungen per DHCP oder statisch konfigurierbar
 * WebUI zur Konfiguration (helles und dunkles Design, umschaltbar oben rechts: Hell / Dunkel / wie System)
   * Initialpasswort: admin (die WebUI warnt, solange es aktiv ist)
   * Nach drei falschen Passwörtern muss die jeweilige IP Adresse vor dem nächsten Versuch warten: erst 5 Sekunden, dann jeweils doppelt so lange, höchstens 5 Minuten. 15 Minuten nach dem letzten Fehlversuch oder nach einer erfolgreichen Anmeldung beginnt die Zählung neu.
   * Eine Passwortänderung meldet alle anderen Browser und API Clients ab
-  * Die WebUI ist nur über unverschlüsseltes HTTP erreichbar und gehört nicht ins Internet
-* Solange eine CCU verbunden ist, werden Verbindungsversuche anderer IP Adressen abgelehnt. raw-uart (UDP 3008) selbst hat aber weder Anmeldung noch Verschlüsselung, der Zugriff sollte daher per Firewall auf die CCU beschränkt werden. Bekommt die CCU eine neue IP Adresse, kann sie sich 5 Sekunden nach dem letzten Paket der alten Adresse verbinden.
+* Verbindungsversuche anderer IP Adressen werden abgelehnt, solange eine CCU verbunden ist. Bekommt die CCU eine neue IP Adresse, kann sie sich 5 Sekunden nach dem letzten Paket der alten Adresse verbinden.
 * Firmware Update per Webinterface
 * Erkennung des Funkmoduls und Ausgabe von Typ, Seriennummer, Funkadresse und SGTIN in der WebUI
 * Regelmäßige Prüfung auf Firmwareupdates
 * Werksreset per Taster
 * REST-API zum Auslesen des System- und Funkmodulstatus (siehe unten)
 * MQTT Anbindung inkl. optionaler Home Assistant Discovery (siehe unten)
+
+### Sicherheit
+Die Platine gehört in ein vertrauenswürdiges Netzwerk und darf nicht aus dem Internet erreichbar sein.
+
+* **Passwort ändern:** Das Initialpasswort `admin` nach der ersten Anmeldung ersetzen.
+* **WebUI und API** sind nur über unverschlüsseltes HTTP erreichbar.
+* **raw-uart (UDP 3008)** hat weder Anmeldung noch Verschlüsselung. Den Zugriff per Firewall auf die CCU beschränken.
+* **MQTT:** Wer auf die Befehls-Topics schreiben darf, kann die Platine neu starten oder eine Firmware installieren. Der Broker sollte daher eine Anmeldung erfordern. Alternativ die MQTT Befehle abschalten.
+* **Ohne Anmeldung lesbar** sind `/api/v1/status` und `/sysinfo.json`, u.a. mit Seriennummern und IP Adressen.
+* **Aktuelle Version verwenden:** Firmware vor 1.4.14 lässt sich ohne Anmeldung aus dem Netzwerk zum Absturz bringen.
+
+Sicherheitslücken bitte nicht als Issue melden, siehe [SECURITY.md](SECURITY.md).
 
 ### REST-API
 Mit Login (Header `Authorization: Token <token>` aus `/login.json`):
@@ -67,8 +78,8 @@ Der Status kann ohne Anmeldung per `GET http://<hb-rf-eth>/api/v1/status` als JS
     "serial": "8CAAB5AA186B",
     "hostname": "HB-RF-ETH-AA186B",
     "boardType": "REV 1.10 PUB",
-    "firmwareVersion": "1.3.1",
-    "latestFirmwareVersion": "1.3.1",
+    "firmwareVersion": "1.5.0",
+    "latestFirmwareVersion": "1.5.0",
     "uptime": 86400,
     "cpuUsage": 1.95,
     "memoryUsage": 41.71,
@@ -96,12 +107,12 @@ Der Status kann ohne Anmeldung per `GET http://<hb-rf-eth>/api/v1/status` als JS
   },
   "update": {
     "state": "up_to_date",
-    "repo": "alexreinert/HB-RF-ETH",
-    "installedVersion": "1.4.0",
-    "latestVersion": "1.3.0",
+    "repo": "KrX3D/HB-RF-ETH",
+    "installedVersion": "1.5.0",
+    "latestVersion": "1.5.0",
     "available": false,
     "installable": true,
-    "releaseUrl": "https://github.com/alexreinert/HB-RF-ETH/releases/tag/v1.3.0",
+    "releaseUrl": "https://github.com/KrX3D/HB-RF-ETH/releases/tag/v1.5.0",
     "progress": 0,
     "error": ""
   },
@@ -140,7 +151,7 @@ Sind die MQTT Befehle aktiv (Standard), werden diese Topics abonniert:
 | `<präfix>/command/network_watchdog` | `ON` / `OFF` | Netzwerk-Watchdog ein/aus |
 | `<präfix>/command/update` | `install` / `check` | Neuere Firmware installieren bzw. jetzt nach Updates suchen |
 
-Jeder, der auf diese Topics schreiben darf, kann die Platine neu starten oder eine Firmware installieren. Der Broker sollte daher eine Anmeldung erfordern.
+Den Zugriff auf diese Topics absichern, siehe [Sicherheit](#sicherheit).
 
 Der Präfix ist standardmäßig `hb-rf-eth/<Seriennummer>`. Der Status wird im eingestellten Intervall (Standard 60 Sekunden) und zusätzlich sofort bei einer Verbindung oder Trennung der CCU gesendet.
 
@@ -197,16 +208,20 @@ Siehe Hilfe zum RPI-RF-MOD
 * Schnelles Blinken der roten Status LED, grüne Power LED leuchtet nicht: Siehe Werksreset
 * Schnelles Blinken der roten Status LED, grüne Power LED leuchtet dauerhaft: Firmware Update wird eingespielt
 * Langsames Blinken der roten Status LED, grüne Power LED leuchtet dauerhaft: Es ist ein Firmware Update verfügbar
-* Dauerhaftes Leuchten der grünen Power LED: Sytem ist gestartet
+* Dauerhaftes Leuchten der grünen Power LED: System ist gestartet
 
 ### Firmware Updates
+**Updates dieses Forks erhalten:** Einstellungen → Update Quelle → "Eigenes Repository..." und `KrX3D/HB-RF-ETH` eintragen. Voreingestellt ist das Original.
+
 Die Firmware prüft regelmäßig (Standard alle 8 Stunden) das neueste Release eines GitHub Repositories (Einstellungen → Update Quelle, Standard `alexreinert/HB-RF-ETH`, z.B. auf einen Fork änderbar). Ist eine neuere Version vorhanden, kann sie unter "Firmware" oder per MQTT / Home Assistant installiert werden; optional auch automatisch. Die Firmware wird per HTTPS geladen, mit der von GitHub angegebenen SHA-256 Prüfsumme verglichen (falls vorhanden), in den freien Firmware Slot geschrieben und die Platine startet neu.
 
 Ist die Update Quelle das Original (`alexreinert/HB-RF-ETH`), meldet die Firmware zusätzlich wie Version 1.3.0 Board, Seriennummer und Version an `debmatic.de` (Statistik des Autors, Zertifikat wird geprüft). Die Firmware selbst kommt immer aus dem GitHub Release. Bei einem Fork als Quelle wird nichts an debmatic.de gesendet.
 
 Kommt die neue Firmware nach dem Update nicht innerhalb von 3 Minuten ins Netzwerk oder stürzt sie beim Start ab, schaltet der Bootloader automatisch auf die vorherige Firmware zurück.
 
-Alternativ kann eine `.bin` Datei aus den Releases über die WebUI hochgeladen werden, danach "Jetzt neu starten".
+Alternativ kann eine `.bin` Datei aus den Releases über die WebUI hochgeladen werden, danach "Jetzt neu starten". So lässt sich auch eine ältere Version wieder einspielen.
+
+Danach muss wie nach jedem Neustart die CCU Software neu gestartet werden.
 
 Test-Builds: Jeder Pull Request bekommt einen Kommentar mit einem Link auf die gebaute `firmware_*.bin` (GitHub Login nötig, 90 Tage gültig). Builds von Branches stehen in der Zusammenfassung des jeweiligen Actions Laufs.
 
