@@ -17,6 +17,7 @@
  *  
  */
 
+#include <algorithm>
 #include "sysinfo.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -66,7 +67,10 @@ void updateCPUUsageTask(void *arg)
             }
         }
 
-        _cpuUsage = 100.0 - ((idleRunTime - lastIdleRunTime) * 100.0 / ((totalRunTime - lastTotalRunTime) * 2));
+        double usage = 100.0 - ((idleRunTime - lastIdleRunTime) * 100.0 / ((totalRunTime - lastTotalRunTime) * 2));
+
+        // The idle and total times are not read at the same moment, so an idle board can come out slightly below 0
+        _cpuUsage = std::clamp(usage, 0.0, 100.0);
 
         lastIdleRunTime = idleRunTime;
         lastTotalRunTime = totalRunTime;
