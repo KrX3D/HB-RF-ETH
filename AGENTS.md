@@ -33,9 +33,9 @@ test/host/run.sh                               # after pio run: uses the cJSON t
 
 - Output: `.pio/build/hb-rf-eth/firmware_<version>.bin`. It must fit into a 1,900,544 byte OTA slot (`partitions.csv`).
 - `build_webui.py` builds the web UI, checks that `webui/dist` holds exactly the expected files and compresses them. It stops the firmware build if `npm` or a file is missing.
-- `(cd webui && npm run check)` opens the built pages in headless Chrome and fails on a blank page. A green bundle proves nothing: an error at page start builds fine and shows an empty page. Set `CHROME` if the browser is not found.
+- `(cd webui && npm run check)` opens all built pages in headless Chrome with sample data, tries a failed and an interrupted upload, and fails on a blank page or a script error. A green bundle proves nothing: an error at page start builds fine and shows an empty page. Set `CHROME` if the browser is not found.
 - **A local build carries the version from `version.txt`, not the next release version.** Flashed on a board, it can look older than the installed release, and the board then offers that release as an update. The PR build from CI has the right version.
-- The host tests cover the helpers in `include/`, the CCU connection and the radio frames. MQTT, the HTTP handlers and the web UI logic have no tests.
+- The host tests cover the helpers in `include/`, the CCU connection and the radio frames. MQTT and the HTTP handlers have no tests, the web UI only has the page check above.
 
 To try a PR on a board, use the `firmware_*.bin` link that CI posts as a PR comment and upload it in the web UI under *Firmware*. Serial log: 115200 baud.
 

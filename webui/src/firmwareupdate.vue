@@ -154,7 +154,8 @@ export default {
         () => {
           self.showSuccess = true;
           self.file = null;
-          self.$refs.file.value = "";
+          // gone if the user left the page during the upload
+          if (self.$refs.file) self.$refs.file.value = "";
         },
         () => {
           self.showError = true;
