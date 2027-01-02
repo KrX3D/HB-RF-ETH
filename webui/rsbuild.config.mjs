@@ -1,14 +1,11 @@
 import { defineConfig } from "@rsbuild/core";
-import { pluginVue2 } from "@rsbuild/plugin-vue2";
+import { pluginVue } from "@rsbuild/plugin-vue";
 
 // The firmware embeds the output under fixed names, see ../build_webui.py
 export default defineConfig({
-  plugins: [pluginVue2()],
+  plugins: [pluginVue()],
   source: {
-    entry: { main: "./src/main.js" },
-    // vuelidate reads this without checking that `process` exists; without it
-    // the build succeeds but the page stays blank
-    define: { "process.env.BUILD": JSON.stringify("npm") }
+    entry: { main: "./src/main.js" }
   },
   html: { template: "./index.htm", favicon: "./favicon.ico" },
   splitChunks: false,

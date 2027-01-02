@@ -1,51 +1,53 @@
 <template>
-  <b-navbar type="dark" variant="primary" toggleable="sm" class="mb-3 mt-3 rounded">
-    <b-navbar-brand tag="h1" class="font-weight-bold">HB-RF-ETH</b-navbar-brand>
-    <b-navbar-toggle target="nav-collapse"></b-navbar-toggle>
-    <b-collapse id="nav-collapse" is-nav>
-      <b-navbar-nav>
-        <b-nav-item href="/">{{ $t('home') }}</b-nav-item>
-        <b-nav-item href="/settings">{{ $t('settings') }}</b-nav-item>
-        <b-nav-item href="/firmware">{{ $t('firmware') }}</b-nav-item>
-        <b-nav-item href="/about">{{ $t('about') }}</b-nav-item>
-      </b-navbar-nav>
-      <b-navbar-nav class="ml-auto">
-        <b-nav-form form-class="flex-nowrap">
-          <b-button
-            size="sm"
-            variant="outline-light"
-            class="theme-toggle"
+  <nav class="navbar navbar-dark bg-primary navbar-expand-sm mb-3 mt-3 rounded">
+    <h1 class="navbar-brand font-weight-bold">HB-RF-ETH</h1>
+    <button
+      type="button"
+      class="navbar-toggler"
+      aria-label="Toggle navigation"
+      aria-controls="nav-collapse"
+      :aria-expanded="menuOpen"
+      @click="menuOpen = !menuOpen"
+    ><span class="navbar-toggler-icon"></span></button>
+    <ui-collapse id="nav-collapse" class="navbar-collapse" :open="menuOpen">
+      <ul class="navbar-nav">
+        <li class="nav-item"><a href="/" class="nav-link">{{ $t('home') }}</a></li>
+        <li class="nav-item"><a href="/settings" class="nav-link">{{ $t('settings') }}</a></li>
+        <li class="nav-item"><a href="/firmware" class="nav-link">{{ $t('firmware') }}</a></li>
+        <li class="nav-item"><a href="/about" class="nav-link">{{ $t('about') }}</a></li>
+      </ul>
+      <ul class="navbar-nav ml-auto">
+        <li class="form-inline flex-nowrap">
+          <button
+            type="button"
+            class="btn btn-outline-light btn-sm theme-toggle"
             :title="themeTitle"
             :aria-label="themeTitle"
             @click.prevent="$store.dispatch('theme/cycle')"
-          >{{ themeIcon }}</b-button>
+          >{{ themeIcon }}</button>
           <template v-if="$store.state.login.isLoggedIn">
-            <b-button
-              size="sm"
-              variant="outline-light"
-              class="ml-2"
+            <button
+              type="button"
+              class="btn btn-outline-light btn-sm ml-2"
               :disabled="$store.state.system.restarting"
               @click.prevent="restart"
-            >{{ $store.state.system.restarting ? $t('restarting') : $t('restart') }}</b-button>
-            <b-button size="sm" variant="outline-light" class="ml-2" @click.prevent="logout">{{ $t('logout') }}</b-button>
+            >{{ $store.state.system.restarting ? $t('restarting') : $t('restart') }}</button>
+            <button type="button" class="btn btn-outline-light btn-sm ml-2" @click.prevent="logout">{{ $t('logout') }}</button>
           </template>
-        </b-nav-form>
-      </b-navbar-nav>
-    </b-collapse>
-  </b-navbar>
+        </li>
+      </ul>
+    </ui-collapse>
+  </nav>
 </template>
 
 <script>
-import Vue from "vue";
-
-import { NavbarPlugin } from "bootstrap-vue/esm/components/navbar";
-Vue.use(NavbarPlugin);
-
-import { CollapsePlugin } from "bootstrap-vue/esm/components/collapse";
-Vue.use(CollapsePlugin);
-
 export default {
   name: "Header",
+  data() {
+    return {
+      menuOpen: false
+    };
+  },
   computed: {
     themeIcon() {
       // U+FE0E forces text instead of emoji glyphs
@@ -67,8 +69,6 @@ export default {
     }
   },
   i18n: {
-    locale: navigator.language,
-    fallbackLocale: "en",
     messages: {
       de: {
         home: "Status",

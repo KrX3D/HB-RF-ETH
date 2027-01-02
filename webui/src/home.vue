@@ -5,8 +5,6 @@
 </template>
 
 <script>
-import Vue from "vue";
-
 import SysInfo from "./sysinfo.vue";
 
 export default {
@@ -21,6 +19,3 @@ export default {
   }
 };
 </script>
-
-<style lang="css">
-</style>

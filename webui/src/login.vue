@@ -1,76 +1,44 @@
 <template>
-  <b-card
-    :header="$t('title')"
-    header-tag="h6"
-    header-bg-variant="secondary"
-    header-text-variant="white"
-    class="mb-3"
-  >
-    <b-form @submit.stop.prevent="loginClick">
-      <b-form-group :label="$t('password')" label-cols-sm="4">
-        <b-form-input
+  <ui-card :title="$t('title')">
+    <form @submit.prevent="loginClick">
+      <ui-form-group :label="$t('password')">
+        <ui-input
           type="password"
-          v-model="$v.password.$model"
-          :state="validateState('password')"
-        ></b-form-input>
-      </b-form-group>
-      <b-alert
+          v-model="v$.password.$model"
+          :invalid="v$.password.$error"
+        ></ui-input>
+      </ui-form-group>
+      <ui-alert
         variant="danger"
         :show="showError"
         dismissible
-        fade
         @dismissed="showError=null"
-      >{{ $t('loginError') }}</b-alert>
-      <b-alert
+      >{{ $t('loginError') }}</ui-alert>
+      <ui-alert
         variant="warning"
         :show="waitSeconds"
-        @dismiss-count-down="waitSeconds=$event"
-      >{{ $t('loginWait', { seconds: waitSeconds }) }}</b-alert>
-      <b-form-group label-cols-sm="9">
-        <b-button
+        @count-down="waitSeconds=$event"
+      >{{ $t('loginWait', { seconds: waitSeconds }) }}</ui-alert>
+      <ui-form-group>
+        <button
           type="submit"
-          variant="primary"
-          block
+          class="btn btn-primary btn-block"
           :disabled="password==null||password==''||waitSeconds>0"
-        >{{ $t('login') }}</b-button>
-      </b-form-group>
-    </b-form>
-  </b-card>
+        >{{ $t('login') }}</button>
+      </ui-form-group>
+    </form>
+  </ui-card>
 </template>
 
 <script>
-import Vue from "vue";
-
-import Vuelidate from "vuelidate";
-Vue.use(Vuelidate);
-import { required } from "vuelidate/lib/validators";
-
-import VueI18n from "vue-i18n";
-Vue.use(VueI18n);
-
-import { LayoutPlugin } from "bootstrap-vue/esm/components/layout";
-Vue.use(LayoutPlugin);
-
-import { FormPlugin } from "bootstrap-vue/esm/components/form";
-Vue.use(FormPlugin);
-
-import { FormGroupPlugin } from "bootstrap-vue/esm/components/form-group";
-Vue.use(FormGroupPlugin);
-
-import { FormInputPlugin } from "bootstrap-vue/esm/components/form-input";
-Vue.use(FormInputPlugin);
-
-import { ButtonPlugin } from "bootstrap-vue/esm/components/button";
-Vue.use(ButtonPlugin);
-
-import { CardPlugin } from "bootstrap-vue/esm/components/card";
-Vue.use(CardPlugin);
-
-import { AlertPlugin } from "bootstrap-vue/esm/components/alert";
-Vue.use(AlertPlugin);
+import { useVuelidate } from "@vuelidate/core";
+import { required } from "@vuelidate/validators";
 
 export default {
   name: "Login",
+  setup() {
+    return { v$: useVuelidate() };
+  },
   data() {
     return {
       password: "",
@@ -78,16 +46,12 @@ export default {
       waitSeconds: 0
     };
   },
-  validations: {
-    password: {
-      required
-    }
+  validations() {
+    return {
+      password: { required }
+    };
   },
   methods: {
-    validateState(name) {
-      const { $dirty, $error } = this.$v[name];
-      return $dirty && $error ? false : null;
-    },
     loginClick() {
       if (this.password == null || this.password == "" || this.waitSeconds > 0) return;
       var self = this;
@@ -104,8 +68,6 @@ export default {
     }
   },
   i18n: {
-    locale: navigator.language,
-    fallbackLocale: "en",
     messages: {
       de: {
         title: "Bitte anmelden",
@@ -125,6 +87,3 @@ export default {
   }
 };
 </script>
-
-<style lang="css">
-</style>

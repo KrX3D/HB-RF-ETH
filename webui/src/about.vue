@@ -1,14 +1,8 @@
 <template>
   <div>
-    <b-card
-      :header="$t('about.title')"
-      header-tag="h6"
-      header-bg-variant="secondary"
-      header-text-variant="white"
-      class="mb-3"
-    >
+    <ui-card :title="$t('about.title')">
       <p>Copyright (c) 2022, Alexander Reinert</p>
-      <i18n path="about.license" tag="p">
+      <p><text-with-slots :text="$t('about.license')">
         <template v-slot:link>
           <a href="https://github.com/alexreinert/HB-RF-ETH" target="_new">{{ $t('about.firmware') }}</a>
         </template>
@@ -18,8 +12,8 @@
             target="_new"
           >{{ $t('about.ccbyncsa4') }}</a>
         </template>
-      </i18n>
-      <i18n path="about.license" tag="p">
+      </text-with-slots></p>
+      <p><text-with-slots :text="$t('about.license')">
         <template v-slot:link>
           <a href="https://github.com/alexreinert/PCB" target="_new">{{ $t('about.hardware') }}</a>
         </template>
@@ -29,58 +23,40 @@
             target="_new"
           >{{ $t('about.ccbyncsa4') }}</a>
         </template>
-      </i18n>
-    </b-card>
+      </text-with-slots></p>
+    </ui-card>
 
-    <b-card
-      :header="$t('thirdParty.title')"
-      header-tag="h6"
-      header-bg-variant="secondary"
-      header-text-variant="white"
-      class="mb-3"
-    >
+    <ui-card :title="$t('thirdParty.title')">
       <p>{{ $t('thirdParty.containsThirdPartySoftware')}}</p>
       <p>{{ $t('thirdParty.providedAsIs')}}</p>
-      <b-list-group>
-        <b-list-group-item
+      <div class="list-group">
+        <div
           v-for="(lib, index) in libs"
           v-bind:key="lib.name"
-          @click="$root.$emit('bv::toggle::collapse', 'collapse-lib-' + index)"
+          class="list-group-item"
+          @click="open[index] = !open[index]"
           style="cursor: pointer"
         >
           {{ lib.name }}
-          <b-collapse :id="'collapse-lib-' + index" class="mt-2">
+          <ui-collapse :open="!!open[index]" class="mt-2">
             <p>
               <a :href="lib.website" target="_new">{{ lib.website }}</a>
             </p>
             <p class="mb-3" v-html="lib.copyright"></p>
             <p class="text-monospace bg-light p-3 rounded" v-html="licenses[lib.license]"></p>
-          </b-collapse>
-        </b-list-group-item>
-      </b-list-group>
-    </b-card>
+          </ui-collapse>
+        </div>
+      </div>
+    </ui-card>
   </div>
 </template>
 
 <script>
-import Vue from "vue";
-
-import VueI18n from "vue-i18n";
-Vue.use(VueI18n);
-
-import { LayoutPlugin } from "bootstrap-vue/esm/components/layout";
-Vue.use(LayoutPlugin);
-
-import { ListGroupPlugin } from "bootstrap-vue/esm/components/list-group";
-Vue.use(ListGroupPlugin);
-
-import { CardPlugin } from "bootstrap-vue/esm/components/card";
-Vue.use(CardPlugin);
-
 export default {
   name: "About",
   data() {
     return {
+      open: {},
       libs: [
         {
           name: "Bootstrap",
@@ -108,22 +84,10 @@ export default {
           website: "https://router.vuejs.org/"
         },
         {
-          name: "BootstrapVue",
-          copyright: "Copyright (c) 2016-2020, BootstrapVue",
-          license: "MIT",
-          website: "https://www.bootstrap-vue.org/"
-        },
-        {
           name: "Vuelidate",
           copyright: "Copyright (c) 2019, Damian Dulisz",
           license: "MIT",
           website: "https://vuelidate.js.org/"
-        },
-        {
-          name: "Vue I18n",
-          copyright: "Copyright (c) 2020, kazuya kawaguchi",
-          license: "MIT",
-          website: "https://kazupon.github.io/vue-i18n/"
         },
         {
           name: "axios",
@@ -338,8 +302,6 @@ export default {
     };
   },
   i18n: {
-    locale: navigator.language,
-    fallbackLocale: "en",
     messages: {
       de: {
         about: {
@@ -352,8 +314,6 @@ export default {
         },
         thirdParty: {
           title: "Software Dritter",
-          firmware: "HB-RF-ETH firmware",
-          hardware: "HB-RF-ETH pcb",
           containsThirdPartySoftware:
             "Diese Software enthält freie Software Dritter, die unter verschiedenen Lizenzbedingungen weitergegeben wird. Eine Auflistung der freien Software, die in dieser Software zum Einsatz kommt, sowie die Lizenzbedingungen unter denen diese weitergegeben wird, finden Sie anbei.",
           providedAsIs:
@@ -364,6 +324,8 @@ export default {
         about: {
           title: "About",
           license: "The {link} is released under the {license}.",
+          firmware: "HB-RF-ETH firmware",
+          hardware: "HB-RF-ETH pcb",
           apache2: "Apache License 2.0",
           ccbyncsa4: "CC BY-NC-SA 4.0 License"
         },
@@ -378,6 +340,3 @@ export default {
   }
 };
 </script>
-
-<style lang="css">
-</style>
