@@ -90,7 +90,7 @@ html[data-theme="dark"] .custom-file-label::after {
   border-color: var(--hb-border);
 }
 
-/* Radio button groups (b-form-radio-group buttons) */
+/* Radio button groups (components/radio-group.vue) */
 html[data-theme="dark"] .btn-secondary {
   background-color: #30363d;
   border-color: #30363d;
@@ -146,6 +146,12 @@ html[data-theme="dark"] .alert-info {
   background-color: #132f4c;
   color: #9ccaf5;
   border-color: #1d4570;
+}
+
+/* Long file names must not wrap out of the file input */
+.custom-file-label {
+  white-space: nowrap;
+  overflow-x: hidden;
 }
 
 /* Theme toggle button in the header */

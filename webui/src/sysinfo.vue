@@ -1,84 +1,64 @@
 <template>
-  <b-card
-    :header="$t('title')"
-    header-tag="h6"
-    header-bg-variant="secondary"
-    header-text-variant="white"
-    class="mb-3"
-  >
-    <b-alert variant="warning" :show="this.$store.state.sysInfo.ccuRestartRequired">{{ $t('ccuRestartRequired') }}</b-alert>
-    <b-form @submit.stop.prevent>
-      <b-form-group :label="$t('serial')" label-cols-sm="4">
-        <b-form-input type="text" v-model="this.$store.state.sysInfo.serial" disabled></b-form-input>
-      </b-form-group>
-      <b-form-group :label="$t('cpuUsage')" label-cols-sm="4">
-        <b-progress max="100" height="2.25rem" class="form-control p-0">
-          <b-progress-bar
-            :value="this.$store.state.sysInfo.cpuUsage"
-            :label-html="`<span class='justify-content-center d-flex position-absolute w-100 text-dark'>${this.$store.state.sysInfo.cpuUsage.toFixed(2)}%</span>`"
-          ></b-progress-bar>
-        </b-progress>
-      </b-form-group>
-      <b-form-group :label="$t('memoryUsage')" label-cols-sm="4">
-        <b-progress max="100" height="2.25rem" class="form-control p-0">
-          <b-progress-bar
-            :value="this.$store.state.sysInfo.memoryUsage"
-            :label-html="`<span class='justify-content-center d-flex position-absolute w-100 text-dark'>${this.$store.state.sysInfo.memoryUsage.toFixed(2)}%</span>`"
-          ></b-progress-bar>
-        </b-progress>
-      </b-form-group>
-      <b-form-group :label="$t('rawUartRemoteAddress')" label-cols-sm="4">
-        <b-form-input type="text" v-model="this.$store.state.sysInfo.rawUartRemoteAddress" disabled></b-form-input>
-      </b-form-group>
-      <b-form-group :label="$t('resetReason')" label-cols-sm="4">
-        <b-form-input type="text" :value="resetReasonText" disabled></b-form-input>
-      </b-form-group>
-      <b-form-group :label="$t('radioModuleType')" label-cols-sm="4">
-        <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleType" disabled></b-form-input>
-      </b-form-group>
-      <b-form-group :label="$t('radioModuleSerial')" label-cols-sm="4">
-        <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleSerial" disabled></b-form-input>
-      </b-form-group>
-      <b-form-group :label="$t('radioModuleBidCosRadioMAC')" label-cols-sm="4">
-        <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleBidCosRadioMAC" disabled></b-form-input>
-      </b-form-group>
-      <b-form-group :label="$t('radioModuleHmIPRadioMAC')" label-cols-sm="4">
-        <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleHmIPRadioMAC" disabled></b-form-input>
-      </b-form-group>
-      <b-form-group :label="$t('radioModuleSGTIN')" label-cols-sm="4">
-        <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleSGTIN" disabled></b-form-input>
-      </b-form-group>
-    </b-form>
-  </b-card>
+  <ui-card :title="$t('title')">
+    <ui-alert variant="warning" :show="$store.state.sysInfo.ccuRestartRequired">{{ $t('ccuRestartRequired') }}</ui-alert>
+    <form @submit.prevent>
+      <ui-form-group :label="$t('serial')">
+        <ui-input type="text" :model-value="$store.state.sysInfo.serial" disabled></ui-input>
+      </ui-form-group>
+      <ui-form-group :label="$t('cpuUsage')">
+        <div class="progress form-control p-0" style="height: 2.25rem">
+          <div
+            class="progress-bar"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="Math.round($store.state.sysInfo.cpuUsage)"
+            :style="{ width: $store.state.sysInfo.cpuUsage + '%' }"
+          >
+            <span class="justify-content-center d-flex position-absolute w-100 text-dark">{{ $store.state.sysInfo.cpuUsage.toFixed(2) }}%</span>
+          </div>
+        </div>
+      </ui-form-group>
+      <ui-form-group :label="$t('memoryUsage')">
+        <div class="progress form-control p-0" style="height: 2.25rem">
+          <div
+            class="progress-bar"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="Math.round($store.state.sysInfo.memoryUsage)"
+            :style="{ width: $store.state.sysInfo.memoryUsage + '%' }"
+          >
+            <span class="justify-content-center d-flex position-absolute w-100 text-dark">{{ $store.state.sysInfo.memoryUsage.toFixed(2) }}%</span>
+          </div>
+        </div>
+      </ui-form-group>
+      <ui-form-group :label="$t('rawUartRemoteAddress')">
+        <ui-input type="text" :model-value="$store.state.sysInfo.rawUartRemoteAddress" disabled></ui-input>
+      </ui-form-group>
+      <ui-form-group :label="$t('resetReason')">
+        <ui-input type="text" :model-value="resetReasonText" disabled></ui-input>
+      </ui-form-group>
+      <ui-form-group :label="$t('radioModuleType')">
+        <ui-input type="text" :model-value="$store.state.sysInfo.radioModuleType" disabled></ui-input>
+      </ui-form-group>
+      <ui-form-group :label="$t('radioModuleSerial')">
+        <ui-input type="text" :model-value="$store.state.sysInfo.radioModuleSerial" disabled></ui-input>
+      </ui-form-group>
+      <ui-form-group :label="$t('radioModuleBidCosRadioMAC')">
+        <ui-input type="text" :model-value="$store.state.sysInfo.radioModuleBidCosRadioMAC" disabled></ui-input>
+      </ui-form-group>
+      <ui-form-group :label="$t('radioModuleHmIPRadioMAC')">
+        <ui-input type="text" :model-value="$store.state.sysInfo.radioModuleHmIPRadioMAC" disabled></ui-input>
+      </ui-form-group>
+      <ui-form-group :label="$t('radioModuleSGTIN')">
+        <ui-input type="text" :model-value="$store.state.sysInfo.radioModuleSGTIN" disabled></ui-input>
+      </ui-form-group>
+    </form>
+  </ui-card>
 </template>
 
 <script>
-import Vue from "vue";
-
-import VueI18n from "vue-i18n";
-Vue.use(VueI18n);
-
-import { LayoutPlugin } from "bootstrap-vue/esm/components/layout";
-Vue.use(LayoutPlugin);
-
-import { FormPlugin } from "bootstrap-vue/esm/components/form";
-Vue.use(FormPlugin);
-
-import { FormGroupPlugin } from "bootstrap-vue/esm/components/form-group";
-Vue.use(FormGroupPlugin);
-
-import { FormInputPlugin } from "bootstrap-vue/esm/components/form-input";
-Vue.use(FormInputPlugin);
-
-import { ProgressPlugin } from "bootstrap-vue/esm/components/progress";
-Vue.use(ProgressPlugin);
-
-import { CardPlugin } from "bootstrap-vue/esm/components/card";
-Vue.use(CardPlugin);
-
-import { AlertPlugin } from "bootstrap-vue/esm/components/alert";
-Vue.use(AlertPlugin);
-
 export default {
   name: "SysInfo",
   data() {
@@ -90,22 +70,20 @@ export default {
       self.$store.dispatch("sysInfo/update");
     }, 1000);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearInterval(this.updateTimer);
   },
   computed: {
     resetReasonText() {
       var reason = this.$store.state.sysInfo.resetReason;
       if (!reason) return "";
-      // $te does not apply the locale fallback (de-DE -> de), so compare with the key instead
+      // $t returns the key if there is no text for it
       var key = "resetReasons." + reason;
       var text = this.$t(key);
       return text == key ? reason : text;
     }
   },
   i18n: {
-    locale: navigator.language,
-    fallbackLocale: "en",
     messages: {
       de: {
         title: "Systeminformationen",
@@ -169,6 +147,3 @@ export default {
   }
 };
 </script>
-
-<style lang="css">
-</style>

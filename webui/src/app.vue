@@ -1,20 +1,15 @@
 <template>
-  <div id="app" class="container" style="max-width: 760px">
+  <div class="container" style="max-width: 760px">
     <Header></Header>
-    <b-alert variant="warning" :show="$store.state.login.isLoggedIn && $store.state.login.defaultPassword">
+    <ui-alert variant="warning" :show="$store.state.login.isLoggedIn && $store.state.login.defaultPassword">
       {{ $t('defaultPassword') }}
       <router-link v-if="$route.path != '/settings'" to="/settings" class="alert-link">{{ $t('changePassword') }}</router-link>
-    </b-alert>
+    </ui-alert>
     <router-view></router-view>
   </div>
 </template>
 
 <script>
-import Vue from "vue";
-
-import { AlertPlugin } from "bootstrap-vue/esm/components/alert";
-Vue.use(AlertPlugin);
-
 import Header from "./header.vue";
 
 export default {
@@ -23,8 +18,6 @@ export default {
     Header
   },
   i18n: {
-    locale: navigator.language,
-    fallbackLocale: "en",
     messages: {
       de: {
         defaultPassword:

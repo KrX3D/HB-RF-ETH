@@ -1,18 +1,16 @@
-import Vue from 'vue'
-
-import Vuex from "vuex";
-Vue.use(Vuex);
-
-import VueRouter from 'vue-router'
-Vue.use(VueRouter)
+import { createApp } from 'vue'
+import { createStore } from 'vuex'
+import { createRouter, createWebHistory } from 'vue-router'
 
 import Axios from 'axios'
 
 import 'bootstrap/dist/css/bootstrap.css'
-import 'bootstrap-vue/dist/bootstrap-vue.css'
 import './theme.css'
 
 import { moduleTheme, initTheme } from './theme.js'
+
+import components from './components/index.js'
+import i18n from './i18n.js'
 
 import App from './app.vue'
 import Home from './home.vue'
@@ -336,7 +334,7 @@ const moduleFirmwareUpdate = {
   }
 };
 
-const store = new Vuex.Store({
+const store = createStore({
   modules: {
     login: moduleLogin,
     theme: moduleTheme,
@@ -348,8 +346,8 @@ const store = new Vuex.Store({
   }
 });
 
-const router = new VueRouter({
-  mode: "history",
+const router = createRouter({
+  history: createWebHistory(),
   routes: [
     { path: '/', component: Home },
     { path: '/settings', component: Settings, meta: { requiresAuth: true } },
@@ -359,18 +357,13 @@ const router = new VueRouter({
   ]
 });
 
-router.beforeEach((to, from, next) => {
-  if (to.matched.some(r => r.meta.requiresAuth)) {
-    if (!store.state.login.isLoggedIn) {
-      next({
-        path: '/login',
-        query: { redirect: to.fullPath }
-      })
-      return;
-    }
+router.beforeEach(to => {
+  if (to.meta.requiresAuth && !store.state.login.isLoggedIn) {
+    return {
+      path: '/login',
+      query: { redirect: to.fullPath }
+    };
   }
-
-  next()
 });
 
 Axios.interceptors.request.use(
@@ -397,9 +390,5 @@ Axios.interceptors.response.use(
 
 initTheme(store);
 
-new Vue({
-  el: '#app',
-  store,
-  router,
-  render: h => h(App)
-});
+const app = createApp(App).use(store).use(router).use(i18n).use(components);
+router.isReady().then(() => app.mount('#app'));

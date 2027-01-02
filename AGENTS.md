@@ -1,6 +1,6 @@
 # HB-RF-ETH: agent guide
 
-ESP32 firmware (C++, ESP-IDF 6.1.1 through PlatformIO) with an embedded web UI (Vue 2, Rsbuild 2). It connects a Homematic radio module to a CCU over the network. This is a fork of [alexreinert/HB-RF-ETH](https://github.com/alexreinert/HB-RF-ETH).
+ESP32 firmware (C++, ESP-IDF 6.1.1 through PlatformIO) with an embedded web UI (Vue 3, Rsbuild 2). It connects a Homematic radio module to a CCU over the network. This is a fork of [alexreinert/HB-RF-ETH](https://github.com/alexreinert/HB-RF-ETH).
 
 Features, REST API, MQTT topics, LED codes and factory reset are in [README.md](README.md) (German). Update it in the same PR when you change one of them.
 
@@ -33,7 +33,7 @@ test/host/run.sh                               # after pio run: uses the cJSON t
 
 - Output: `.pio/build/hb-rf-eth/firmware_<version>.bin`. It must fit into a 1,900,544 byte OTA slot (`partitions.csv`).
 - `build_webui.py` builds the web UI, checks that `webui/dist` holds exactly the expected files and compresses them. It stops the firmware build if `npm` or a file is missing.
-- `(cd webui && npm run check)` opens the built pages in headless Chrome and fails on a blank page. A green bundle proves nothing: a missing `process.env.BUILD` in `rsbuild.config.mjs` builds fine and shows an empty page. Set `CHROME` if the browser is not found.
+- `(cd webui && npm run check)` opens the built pages in headless Chrome and fails on a blank page. A green bundle proves nothing: an error at page start builds fine and shows an empty page. Set `CHROME` if the browser is not found.
 - **A local build carries the version from `version.txt`, not the next release version.** Flashed on a board, it can look older than the installed release, and the board then offers that release as an update. The PR build from CI has the right version.
 - The host tests cover the helpers in `include/`, the CCU connection and the radio frames. MQTT, the HTTP handlers and the web UI logic have no tests.
 
@@ -59,8 +59,6 @@ These are set in the repo settings, not in a file:
 - **Ruleset "Protect release tags":** existing `v*` tags cannot be moved or deleted. New ones can be created, which the `release` job needs.
 - **Dependabot** alerts and security PRs are on, and so is private vulnerability reporting ([SECURITY.md](SECURITY.md)).
 
-**Dependabot PRs for the web UI:** do not merge `vue` 3 or `vue-i18n` 9 and later on their own. Bootstrap-Vue 2, Vuelidate 0.7, vue-router 3, Vuex 3 and the Rsbuild plugin all need Vue 2, so everything has to move together. Both single updates fail the build (#23, #24).
-
 ## Where things are
 
 | Path | Content |
@@ -76,6 +74,8 @@ These are set in the repo settings, not in a file:
 | `src/networkwatchdog.cpp` | Optional restart when the network is gone |
 | `src/settings.cpp` | Settings in NVS and their defaults |
 | `webui/src/*.vue` | Pages, each with its own `de` and `en` texts |
+| `webui/src/components/` | Alert, card, input and so on with Bootstrap 4 markup, usable on all pages as `<ui-...>` |
+| `webui/src/i18n.js` | `$t()` and `<text-with-slots>`: browser language, then English |
 | `sdkconfig.defaults` | ESP-IDF settings that differ from the defaults (stack sizes, watchdogs, rollback). `sdkconfig.hb-rf-eth` is generated from it and not committed |
 | `src/idf_component.yml`, `dependencies.lock` | Pinned components that are not part of ESP-IDF (MQTT, mDNS, cJSON, LAN8720 driver) |
 
@@ -92,5 +92,5 @@ These are set in the repo settings, not in a file:
 - **ESP-IDF update:** online updates never replace the bootloader. Test the update from the last release, including the rollback, with the bootloader of the old release. The Ethernet clock pin (GPIO 17) is set in `src/ethernet.cpp`; without it the board has no network.
 - **Large buffers:** heap is short while TLS and MQTT are active. A fixed 64 KB buffer failed on the board; `readAllGrowing` in `include/updatehelpers.h` starts small and grows.
 - **Embedded files:** the web UI files have fixed names (`index.html`, `main.js`, `main.css`, `favicon.ico`), listed in `build_webui.py`, `platformio.ini`, `src/CMakeLists.txt` and `src/webui.cpp`. A new file must be added to all four. Certificates in `certs/github_ca.pem` are listed in `platformio.ini` and `src/CMakeLists.txt`.
-- **Web UI libraries:** Bootstrap, Bootstrap-Vue and vue-i18n are pinned on purpose; Bootstrap 4.6.2 changes font sizes. The supported browsers are listed in `webui/rsbuild.config.mjs`.
+- **Web UI libraries:** Bootstrap is pinned on purpose, 4.6.2 changes font sizes. Only its CSS is used. The supported browsers are listed in `webui/rsbuild.config.mjs`.
 - **GitHub changes its certificate authority:** online updates fail until the new root is in `certs/github_ca.pem`.
