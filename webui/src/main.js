@@ -327,6 +327,8 @@ const moduleFirmwareUpdate = {
               resolve();
             },
             (err) => {
+              // the upload button stays disabled while this is not 0
+              context.commit("progress", 0);
               reject();
             });
       });
